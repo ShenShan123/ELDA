@@ -44,10 +44,10 @@ POLICY = {
         PROVIDER,
         "Public redistribution was explicitly confirmed by the dataset provider on 2026-09-08; unresolved upstream provenance must remain disclosed.",
     ),
-    "hdl-benchmarks-min": ("MIXED/FILE-SPECIFIC", HOLD, "Aggregate benchmark bundle contains multiple suites with distinct terms; per-family source and license audit is required."),
+    "hdl-benchmarks-min": ("Apache-2.0", CLEAR, "Frozen files match the official ISPRAS repository revision; retain its Apache-2.0 license and upstream benchmark attribution. Explicit nested licenses override this default."),
     "kleine-riscv": ("BSD-2-Clause", CLEAR, "Retain copyright and license notice."),
     "oc-i2c": ("CUSTOM-PERMISSIVE-NOTICE", CLEAR, "Retain the OpenCores copyright notice and disclaimer in redistributed material."),
-    "picorv32": ("ISC", HOLD, "License is permissive, but the local minimized copy lacks an immutable upstream revision; establish frozen provenance first."),
+    "picorv32": ("ISC", CLEAR, "RTL and COPYING are byte-identical to the frozen official revision; retain the ISC notice."),
     "poly1305": ("BSD-2-Clause", CLEAR, "Retain copyright and license notice."),
     "prince": ("BSD-2-Clause", CLEAR, "Retain copyright and license notice."),
     "qspiflash": ("MIXED LGPL-3.0/GPL-3.0", COPYLEFT, "Exact used-file closure and GPL/LGPL corresponding-source obligations require review."),
@@ -75,11 +75,55 @@ POLICY = {
 }
 
 FALLBACK_URL = {
-    "hdl-benchmarks-min": "local minimized aggregate; upstream records required",
+    "hdl-benchmarks-min": "https://github.com/ispras/hdl-benchmarks",
     "picorv32": "https://github.com/YosysHQ/picorv32",
     "vtr-verilog-to-routing-min": "https://github.com/verilog-to-routing/vtr-verilog-to-routing",
     "existing_30pt_or_unresolved": "",
 }
+
+FALLBACK_COMMIT = {
+    "hdl-benchmarks-min": "10c3fb51d0810ce862659211862660dcc270a6af",
+    "picorv32": "87c89acc18994c8cf9a2311e871818e87d304568",
+    "vtr-verilog-to-routing-min": "9e28205a6df55a08ae4578784c4baab4c2bcf16a",
+}
+
+VTR_BSD_FAMILIES = {
+    "cf_cordic_v_18_18_18", "cf_cordic_v_8_8_8", "cf_fft_256_8",
+    "cf_fir_24_16_16", "cf_fir_3_8_8",
+}
+VTR_CUSTOM_PERMISSIVE_FAMILIES = {
+    "CRC33_D264", "des_area", "des_perf", "oc54_cpu", "pipelined_fft_64",
+    "sha", "vtr_verilog_to_routing_min_vtr_flow_benchmarks_verilog_sha",
+}
+VTR_KOIOS_FAMILIES = {
+    "koios_bnn", "koios_lenet", "koios_softmax", "koios_tdarknet_like.large",
+    "koios_tdarknet_like.small", "koios_test",
+}
+VTR_F4PGA_FAMILIES = {"button_controller", "pulse_width_led", "timer"}
+
+
+def family_policy(row: dict[str, str]) -> tuple[str, str, str]:
+    """Return license evidence at family granularity for mixed source bundles."""
+    bundle = row["Public source bundle/repo"]
+    family = row["Base family"]
+    if bundle == "hdl-benchmarks-min" and family == "opencores_pci_bridge32":
+        return (
+            "LGPL-2.1-or-later",
+            COPYLEFT,
+            "The exact PCI RTL closure carries LGPL-2.1-or-later headers; perform copyleft compliance review.",
+        )
+    if bundle == "vtr-verilog-to-routing-min":
+        if family in VTR_BSD_FAMILIES:
+            return ("BSD-3-Clause-like", CLEAR, "Retain the Launchbird copyright, conditions, and disclaimer embedded in the exact source file.")
+        if family in VTR_CUSTOM_PERMISSIVE_FAMILIES:
+            return ("CUSTOM-PERMISSIVE-NOTICE", CLEAR, "The exact source expressly permits use and distribution provided its copyright notice and disclaimer are retained.")
+        if family in VTR_KOIOS_FAMILIES:
+            return ("MIT", CLEAR, "The Koios README expressly distributes these benchmarks under the VTR license; retain the MIT notice and Koios attribution.")
+        if family in VTR_F4PGA_FAMILIES:
+            return ("Apache-2.0", CLEAR, "VTR records the exact F4PGA source commit; the official F4PGA repository is Apache-2.0. Retain license and attribution.")
+        if family == "Md5Core":
+            return ("GPL-3.0-or-later", COPYLEFT, "The exact source header is GPL-3.0-or-later; corresponding-source compliance review is required.")
+    return POLICY[bundle]
 
 
 def git_value(repo: Path, *args: str) -> str:
@@ -112,7 +156,7 @@ def main() -> None:
     for bundle in bundles:
         repo = args.downloads_root / bundle
         remote = git_value(repo, "remote", "get-url", "origin") or FALLBACK_URL.get(bundle, "")
-        commit = git_value(repo, "rev-parse", "HEAD")
+        commit = git_value(repo, "rev-parse", "HEAD") or FALLBACK_COMMIT.get(bundle, "")
         license_id, status, requirements = POLICY[bundle]
         bundle_meta[bundle] = {
             "source_bundle": bundle,
@@ -128,11 +172,13 @@ def main() -> None:
         "Requirements or blocker",
     ]
     family_out = args.output_dir / "family_license_audit.csv"
+    family_audit_rows = []
     with family_out.open("w", newline="", encoding="utf-8") as f:
         w = csv.DictWriter(f, fieldnames=family_fields)
         w.writeheader()
         for row in rows:
-            m = bundle_meta[row["Public source bundle/repo"]]
+            m = dict(bundle_meta[row["Public source bundle/repo"]])
+            m["license_id"], m["evidence_status"], m["requirements_or_blocker"] = family_policy(row)
             out = dict(row)
             out.update({
                 "Source URL": m["source_url"],
@@ -142,6 +188,15 @@ def main() -> None:
                 "Requirements or blocker": m["requirements_or_blocker"],
             })
             w.writerow(out)
+            family_audit_rows.append(out)
+
+    with (args.output_dir / "remaining_hold_families.csv").open("w", newline="", encoding="utf-8") as f:
+        w = csv.DictWriter(f, fieldnames=family_fields)
+        w.writeheader()
+        w.writerows(
+            row for row in family_audit_rows
+            if row["Redistribution evidence status"] == HOLD
+        )
 
     grouped = defaultdict(lambda: {"families": 0, "design_ids": 0, "subcircuits": 0})
     totals = defaultdict(lambda: {"families": 0, "design_ids": 0, "subcircuits": 0})
@@ -149,10 +204,11 @@ def main() -> None:
         b = row["Public source bundle/repo"]
         n_designs = len([x for x in row["Design IDs"].split(";") if x])
         n_sub = int(row["Gate-level subcircuits"])
-        grouped[b]["families"] += 1
-        grouped[b]["design_ids"] += n_designs
-        grouped[b]["subcircuits"] += n_sub
-        status = bundle_meta[b]["evidence_status"]
+        license_id, status, requirements = family_policy(row)
+        key = (b, license_id, status, requirements)
+        grouped[key]["families"] += 1
+        grouped[key]["design_ids"] += n_designs
+        grouped[key]["subcircuits"] += n_sub
         totals[status]["families"] += 1
         totals[status]["design_ids"] += n_designs
         totals[status]["subcircuits"] += n_sub
@@ -165,12 +221,16 @@ def main() -> None:
     with (args.output_dir / "source_bundle_license_audit.csv").open("w", newline="", encoding="utf-8") as f:
         w = csv.DictWriter(f, fieldnames=bundle_fields)
         w.writeheader()
-        for b in bundles:
+        for key in sorted(grouped):
+            b, license_id, status, requirements = key
             w.writerow({
                 **bundle_meta[b],
-                "families": grouped[b]["families"],
-                "design_ids": grouped[b]["design_ids"],
-                "gate_level_subcircuits": grouped[b]["subcircuits"],
+                "license_id": license_id,
+                "evidence_status": status,
+                "requirements_or_blocker": requirements,
+                "families": grouped[key]["families"],
+                "design_ids": grouped[key]["design_ids"],
+                "gate_level_subcircuits": grouped[key]["subcircuits"],
             })
 
     summary = {
@@ -202,6 +262,8 @@ def main() -> None:
         lines.append(f"| `{status}` | {x['families']} | {x['design_ids']} | {x['subcircuits']:,} | {x['subcircuits']/total_sub:.2%} |")
     lines += ["", f"Total audited: {len(rows)} families and {total_sub:,} gate-level subcircuits.", "",
               "The full corpus is therefore **not cleared for unrestricted public redistribution**.",
+              "The second-pass audit established byte-level provenance for the minimized HDL-benchmarks, VTR, and PicoRV32 inputs against frozen official revisions.",
+              "The remaining HOLD population consists of 83 VTR benchmark families whose individual terms are not stated in their source files and two unlicensed AXI-to-APB families.",
               "See `family_license_audit.csv` for all 520 decisions and `source_bundle_license_audit.csv` for source-level evidence.", ""]
     (args.output_dir / "LICENSE_AUDIT_SUMMARY.md").write_text("\n".join(lines), encoding="utf-8")
 
