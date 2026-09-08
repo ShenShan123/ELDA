@@ -244,6 +244,14 @@ def _resolve_schema_token_specs(root, schema_fields):
     return specs or None
 
 
+def _resolve_dataset_asset(root, configured):
+    """Resolve a dataset metadata path without tying it to one host."""
+    path = Path(str(configured or ""))
+    if path and not path.is_absolute():
+        path = Path(root) / path
+    return path
+
+
 class GraphDataset(pl.LightningDataModule):
     datasets_map = {
         'planar': partial(SpectreGraphDataset, dataset_name='planar'),
@@ -432,7 +440,11 @@ class GraphDataset(pl.LightningDataModule):
                 meta = torch.load(meta_path, map_location='cpu', weights_only=False) if meta_path.exists() else {}
                 net_id = int(meta.get('net_id', 0))
                 boundary_stub_id = int(meta.get('boundary_stub_id', -1))
-                mapping_path = Path(self.cell_mapping_path) if self.cell_mapping_path else Path(str(meta.get('cell_mapping', '')))
+                mapping_path = (
+                    Path(self.cell_mapping_path)
+                    if self.cell_mapping_path
+                    else _resolve_dataset_asset(self.root, meta.get('cell_mapping', ''))
+                )
                 label_to_cell = self._load_label_to_cell_mapping(mapping_path) if mapping_path.exists() else {}
                 pin_specs = {}
                 try:
@@ -613,7 +625,11 @@ class GraphDataset(pl.LightningDataModule):
             return None, None, None
         meta = torch.load(meta_path, map_location="cpu", weights_only=False)
         profile_path = Path(self.gate_type_profile_path) if self.gate_type_profile_path else root / "gate_type_profile.json"
-        mapping_path = Path(self.cell_mapping_path) if self.cell_mapping_path else Path(str(meta.get("cell_mapping", "")))
+        mapping_path = (
+            Path(self.cell_mapping_path)
+            if self.cell_mapping_path
+            else _resolve_dataset_asset(root, meta.get("cell_mapping", ""))
+        )
         if not profile_path.exists() or not mapping_path.exists():
             return None, None, None
         profile = json.loads(profile_path.read_text(encoding="utf-8"))

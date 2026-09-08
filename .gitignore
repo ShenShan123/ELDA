@@ -473,7 +473,9 @@ pyrightconfig.json
 # probes remain outside the public source view.
 /scripts/*
 !/scripts/audit_github_release.py
+!/scripts/build_portable_dataset.py
 !/scripts/run_elda_reference_train.sh
+!/scripts/verify_portable_dataset.py
 /tools/*
 !/tools/export_assembled_graph_netlist.py
 !/tools/preprocess_circuit_kahypar_dataset.py

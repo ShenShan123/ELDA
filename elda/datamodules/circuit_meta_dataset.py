@@ -121,7 +121,17 @@ class _BaseMetaCircuitDataset(InMemoryDataset):
             if not osp.isabs(str(list_path)):
                 list_path = osp.join(self.dataset_root, str(list_path))
             with open(list_path, 'r', encoding='utf-8') as handle:
-                files = [line.strip() for line in handle if line.strip()]
+                files = []
+                for line in handle:
+                    entry = line.strip()
+                    if not entry:
+                        continue
+                    # Published datasets use paths relative to the dataset root
+                    # so the same bundle can be moved between machines.  Keep
+                    # accepting absolute paths for legacy, local datasets.
+                    if not osp.isabs(entry):
+                        entry = osp.join(self.dataset_root, entry)
+                    files.append(osp.normpath(entry))
             missing = [path for path in files if not osp.exists(path)]
             if missing:
                 raise RuntimeError(

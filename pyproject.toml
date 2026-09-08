@@ -22,3 +22,6 @@ test = ["pytest>=8"]
 
 [tool.setuptools.packages.find]
 include = ["elda*", "circuit_kahypar*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

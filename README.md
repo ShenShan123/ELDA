@@ -109,6 +109,12 @@ preprocessing instructions, but not the full third-party-derived graph corpus
 or Nangate45 library. These inputs must be reconstructed from their licensed
 sources or transferred separately within an authorized collaboration.
 
+Legacy local corpus layouts may contain symbolic links and absolute split
+paths. For an authorized server-to-server handoff, use
+`scripts/build_portable_dataset.py`, then validate the transferred bundle with
+`scripts/verify_portable_dataset.py --check-all-files`; see
+[ARTIFACTS.md](ARTIFACTS.md#portable-dataset-transfer).
+
 The selected checkpoint predates the final family audit and retains its
 recorded 171,192/9,639/11,574 lineage. Exact counts and split hashes for both
 views are recorded in `data_manifests/elda/split_summary.json`; the repository

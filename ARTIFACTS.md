@@ -73,3 +73,29 @@ paper/reproduce_tables.sh
 The full graph corpus, third-party RTL sources, Nangate45 Liberty/PDK files,
 and OpenROAD installation are not included in the Hugging Face repositories.
 See `ELDA-Artifacts/data/` for source and preprocessing instructions.
+
+## Portable dataset transfer
+
+For an authorized collaborator, construct a relocatable dataset rather than
+copying a legacy metadata directory containing symbolic links and absolute
+paths:
+
+```bash
+python scripts/build_portable_dataset.py \
+  --source-root /path/to/frozen/elda_metadata \
+  --graph-root /path/to/frozen/partition_graphs \
+  --reference-jsonl /path/to/frozen/reference_rows.jsonl \
+  --mapping-file /path/to/frozen/mapping.txt \
+  --output-root /path/to/ELDA_Dataset_Portable \
+  --materialization hardlink
+
+python scripts/verify_portable_dataset.py \
+  /path/to/ELDA_Dataset_Portable --check-all-files
+```
+
+The builder creates one shared graph store plus lightweight R1--R4 views and
+records the selected checkpoint's historical split lineage separately from the
+final audited corpus. `hardlink` avoids duplicating graph bytes on the source
+host; an ordinary `rsync -a` to another server produces independent files.
+The complete derived corpus remains restricted until its per-source-family
+redistribution audit is complete.
