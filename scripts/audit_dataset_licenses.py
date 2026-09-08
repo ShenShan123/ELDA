@@ -17,6 +17,7 @@ from pathlib import Path
 
 
 CLEAR = "CLEAR_PERMISSIVE_WITH_NOTICE"
+PROVIDER = "PUBLIC_REDISTRIBUTION_CONFIRMED_BY_PROVIDER"
 COPYLEFT = "CONDITIONAL_COPYLEFT_REVIEW"
 HOLD = "HOLD_PROVENANCE_OR_LICENSE"
 
@@ -38,7 +39,11 @@ POLICY = {
     "core_usb_cdc": ("LGPL-2.1", COPYLEFT, "Redistribution requires LGPL compliance and corresponding-source/linking review."),
     "core_usb_host": ("GPL-3.0", COPYLEFT, "Redistribution requires GPL compliance and corresponding-source review."),
     "darkriscv": ("BSD-3-Clause", CLEAR, "Retain copyright and license notice."),
-    "existing_30pt_or_unresolved": ("UNKNOWN", HOLD, "No source-level provenance and license chain was recovered for these frozen graph objects."),
+    "existing_30pt_or_unresolved": (
+        "PROVIDER-CONFIRMED",
+        PROVIDER,
+        "Public redistribution was explicitly confirmed by the dataset provider on 2026-09-08; unresolved upstream provenance must remain disclosed.",
+    ),
     "hdl-benchmarks-min": ("MIXED/FILE-SPECIFIC", HOLD, "Aggregate benchmark bundle contains multiple suites with distinct terms; per-family source and license audit is required."),
     "kleine-riscv": ("BSD-2-Clause", CLEAR, "Retain copyright and license notice."),
     "oc-i2c": ("CUSTOM-PERMISSIVE-NOTICE", CLEAR, "Retain the OpenCores copyright notice and disclaimer in redistributed material."),
@@ -173,6 +178,7 @@ def main() -> None:
         "status_totals": dict(totals),
         "interpretation": {
             CLEAR: "Source/revision and permissive redistribution evidence located; notices and license conditions still apply.",
+            PROVIDER: "The dataset provider explicitly confirmed public redistribution; this records authorization, not an inferred upstream license.",
             COPYLEFT: "Do not publish until exact used-file closure and copyleft compliance are reviewed.",
             HOLD: "Do not redistribute; provenance or license evidence is incomplete.",
         },
@@ -191,7 +197,7 @@ def main() -> None:
         "| Evidence status | Families | Design IDs | Gate-level subcircuits | Share |",
         "|---|---:|---:|---:|---:|",
     ]
-    for status in (CLEAR, COPYLEFT, HOLD):
+    for status in (CLEAR, PROVIDER, COPYLEFT, HOLD):
         x = totals[status]
         lines.append(f"| `{status}` | {x['families']} | {x['design_ids']} | {x['subcircuits']:,} | {x['subcircuits']/total_sub:.2%} |")
     lines += ["", f"Total audited: {len(rows)} families and {total_sub:,} gate-level subcircuits.", "",
