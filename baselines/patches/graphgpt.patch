@@ -1,0 +1,237 @@
+diff --git a/src/data/data_sources.py b/src/data/data_sources.py
+index a480bf1..322e059 100644
+--- a/src/data/data_sources.py
++++ b/src/data/data_sources.py
+@@ -262,6 +262,20 @@ _GRAPH_SPECS = [
+             [torch.arange(1), torch.arange(len(ds))]
+         ),
+     ),
++    DatasetSpec(
++        name="gc_full_tiny",
++        dataset_cls=dataset_utils.GCFullCircuitDataset,
++        dataset_kwargs={"data_ver": "tiny"},
++        split_method="get_idx_split",
++        pretrain_sample_idx="train_split",
++    ),
++    DatasetSpec(
++        name="gc_full_full",
++        dataset_cls=dataset_utils.GCFullCircuitDataset,
++        dataset_kwargs={"data_ver": "full"},
++        split_method="get_idx_split",
++        pretrain_sample_idx="train_split",
++    ),
+ ]
+ 
+ register_specs(_GRAPH_SPECS, _dataset, _molecule)
+diff --git a/src/utils/dataset_utils.py b/src/utils/dataset_utils.py
+index a1c7b14..3c2c195 100644
+--- a/src/utils/dataset_utils.py
++++ b/src/utils/dataset_utils.py
+@@ -19,7 +19,11 @@ from torch_geometric.utils import sort_edge_index, to_networkx
+ from torch_geometric.utils.sparse import index2ptr
+ from torch_geometric.loader.cluster import ClusterData
+ from torch_geometric.data import InMemoryDataset, Data
+-from torch_sparse.metis import weight2metis
++try:
++    from torch_sparse.metis import weight2metis
++except ImportError:
++    def weight2metis(*args, **kwargs):
++        raise ImportError("torch_sparse is required only for EdgeBalancedClusterData/metis partitioning")
+ from ogb.lsc import PygPCQM4Mv2Dataset
+ from ogb.utils.torch_util import replace_numpy_with_torchtensor
+ from ogb.utils.url import decide_download, download_url, extract_zip
+@@ -1771,6 +1775,56 @@ class SpiceCircuitDataset(InMemoryDataset):
+         return self.idx_split_dict
+ 
+ 
++class GCFullCircuitDataset(InMemoryDataset):
++    """GC_FULL PyG dataset adapter for the official GraphGPT data registry.
++
++    This class loads pre-collated PyG Data objects produced by the baseline
++    adapter. It is format conversion only: node attributes are generic zeros,
++    original edge_index is preserved, and no Source-Net guidance, repair,
++    Verilog export, or controlled assembly is applied.
++    """
++
++    def __init__(
++        self, root="dataset", transform=None, pre_transform=None, *, data_ver=None
++    ):
++        self.original_root = root
++        self.folder = osp.join(root, "gc_full")
++        self.data_ver = data_ver
++        assert self.data_ver in ["tiny", "full"], f"{self.data_ver}"
++        super(GCFullCircuitDataset, self).__init__(self.folder, transform, pre_transform)
++        print(f"Loading GC_FULL data from {self.processed_paths[0]}")
++        self.data, self.slices = torch.load(self.processed_paths[0], weights_only=False)
++        self.idx_split_dict = None
++
++    @property
++    def raw_file_names(self):
++        return "dummy.csv"
++
++    @property
++    def processed_file_names(self):
++        return f"data_{self.data_ver}.pt"
++
++    @property
++    def split_idx_file_name(self):
++        return f"split_dict_{self.data_ver}.pt"
++
++    def download(self):
++        pass
++
++    def process(self):
++        raise RuntimeError(
++            "GCFullCircuitDataset expects prebuilt processed files from "
++            "eval_bridge/graphgpt/prepare_official_gc_full_pyg_dataset.py"
++        )
++
++    def get_idx_split(self):
++        if self.idx_split_dict is None:
++            fn = osp.join(self.root, self.split_idx_file_name)
++            print(f"loading GC_FULL idx split from {fn}")
++            self.idx_split_dict = torch.load(fn, weights_only=False)
++        return self.idx_split_dict
++
++
+ if __name__ == "__main__":
+     # import pyanitools as pya
+     from ogb.lsc import PygPCQM4Mv2Dataset
+diff --git a/src/utils/log_eval_dump_utils.py b/src/utils/log_eval_dump_utils.py
+index a915054..b270b8c 100644
+--- a/src/utils/log_eval_dump_utils.py
++++ b/src/utils/log_eval_dump_utils.py
+@@ -362,17 +362,36 @@ def evaluate_generation(
+                 inputs_raw_embeds = test_data["embed"].to(device)
+ 
+             if gen_cfg.parallel_gen:
+-                eval_func = eval_gen_per_batch
++                gen_res, _ = generation_utils.sample_per_batch(
++                    model,
++                    gen_cfg,
++                    input_ids=input_ids,
++                    attention_mask=attention_mask,
++                    inputs_raw_embeds=inputs_raw_embeds,
++                )
++                acc = generation_utils.cal_gen_acc_batch(
++                    gen_cfg, input_ids, labels, gen_res
++                )
++                _export_generation_predictions(
++                    gen_cfg,
++                    input_ids=input_ids,
++                    labels=labels,
++                    gen_res=gen_res,
++                    acc_vec=acc,
++                    eval_name=eval_name,
++                    interval_index=j,
++                    mask_ratio=train_cfg.pretrain_mlm.params.umr_clip,
++                )
+             else:
+                 eval_func = eval_gen_per_sample
+-            acc = eval_func(
+-                model,
+-                gen_cfg,
+-                input_ids=input_ids,
+-                attention_mask=attention_mask,
+-                labels=labels,
+-                inputs_raw_embeds=inputs_raw_embeds,
+-            )
++                acc = eval_func(
++                    model,
++                    gen_cfg,
++                    input_ids=input_ids,
++                    attention_mask=attention_mask,
++                    labels=labels,
++                    inputs_raw_embeds=inputs_raw_embeds,
++                )
+             acc_mat.append(acc)
+     acc_mat = torch.hstack(acc_mat).reshape((intervals, -1))
+     acc_mat = acc_mat.T  # [seq, intervals]
+@@ -400,6 +419,48 @@ def evaluate_generation(
+     return ",".join(acc_avg.round(4).astype(str))
+ 
+ 
++def _export_generation_predictions(
++    cfg: GenerationConfig,
++    *,
++    input_ids: torch.Tensor,
++    labels: torch.Tensor,
++    gen_res: torch.Tensor,
++    acc_vec: torch.Tensor,
++    eval_name: str,
++    interval_index: int,
++    mask_ratio,
++):
++    out_path = os.environ.get("GRAPHGPT_EXPORT_PREDICTIONS_JSONL", "")
++    if not out_path:
++        return
++    epoch = os.environ.get("GRAPHGPT_EXPORT_EPOCH", "")
++    os.makedirs(os.path.dirname(out_path), exist_ok=True)
++    bz, seq, next_n = input_ids.shape
++    pred = gen_res.view(bz, seq, next_n).detach().cpu()
++    masked = input_ids.detach().cpu()
++    target = labels.detach().cpu()
++    acc_cpu = acc_vec.detach().cpu().view(-1)
++    counter = getattr(_export_generation_predictions, "_counter", 0)
++    with open(out_path, "a") as fp:
++        for i in range(bz):
++            record = {
++                "sample_id": counter,
++                "epoch": epoch,
++                "mask_ratio": list(mask_ratio),
++                "mask_ratio_interval_index": interval_index,
++                "input_tokens": masked[i].tolist(),
++                "masked_tokens": masked[i].tolist(),
++                "predicted_tokens": pred[i].tolist(),
++                "target_tokens": target[i].tolist(),
++                "prediction_accuracy": float(acc_cpu[i].item()) if i < len(acc_cpu) else None,
++                "source_split": eval_name,
++                "graph_id_if_available": None,
++            }
++            fp.write(json.dumps(record) + "\n")
++            counter += 1
++    _export_generation_predictions._counter = counter
++
++
+ def eval_gen_per_batch(
+     model,
+     cfg: GenerationConfig,
+@@ -486,11 +547,17 @@ def eval_pt_gen_only(
+     ls_result = ["ckp,loss,gen_acc1,gen_acc2,gen_acc3,gen_acc4,gen_acc5\n"]
+     for ckp in ls_ckp:
+         print("\n\n\n")
++        os.environ["GRAPHGPT_EXPORT_EPOCH"] = ckp.split("/")[-1]
+         if train_cfg.use_deepspeed:
+             misc_utils.load_ds_ckp(ckp, model, strict=True)
+         else:
+-            fn_model = os.path.join(output_dir, misc_utils.MODEL_NAME)
+-            model.load_state_dict(torch.load(fn_model), strict=True)
++            fn_model = os.path.join(ckp, misc_utils.MODEL_NAME)
++            state_dict = torch.load(fn_model, map_location="cpu", weights_only=False)
++            state_dict = {
++                (k[7:] if k.startswith("module.") else k): v
++                for k, v in state_dict.items()
++            }
++            model.load_state_dict(state_dict, strict=True)
+         model.to(device)
+         valid_acc, val_triplet = evaluate(
+             model, valid_loader, "valid", train_cfg.do_valid
+diff --git a/src/utils/misc_utils.py b/src/utils/misc_utils.py
+index 78b255e..b60ae83 100644
+--- a/src/utils/misc_utils.py
++++ b/src/utils/misc_utils.py
+@@ -103,12 +103,12 @@ def save_ckp(
+ 
+ 
+ def save_ddp_ckp(output_dir, model, optimizer, lr_scheduler):
+-    assert isinstance(model, DDP), f"model type: {type(model)}"
+     # 1. save model params
+     # https://pytorch.org/tutorials/intermediate/ddp_tutorial.html#save-and-load-checkpoints
+     fn_model = os.path.join(output_dir, MODEL_NAME)
+     torch.save(model.state_dict(), fn_model)
+-    print(f"DDP Model saved in {fn_model} using torch API.")
++    model_kind = "DDP" if isinstance(model, DDP) else type(model).__name__
++    print(f"{model_kind} Model saved in {fn_model} using torch API.")
+     # 2. save optimizer stats
+     if optimizer is not None:
+         fn_optimizer = os.path.join(output_dir, OPTIMIZER_NAME)

@@ -1,0 +1,5 @@
+name: gc_full_pilot
+remove_h: null
+datadir: /path/to/eda_synthesis_baselines/results/digress/prepared_inputs/pilot
+pin_memory: false
+max_nodes_possible: 512

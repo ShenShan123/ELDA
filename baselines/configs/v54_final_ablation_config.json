@@ -1,0 +1,44 @@
+{
+  "groups": {
+    "A_free_generation": {
+      "fixed_skeleton_class": false,
+      "fixed_source_design_context": false,
+      "closure_aware_recipe": false
+    },
+    "B_class_guided_generation": {
+      "fixed_skeleton_class": true,
+      "fixed_source_design_context": false,
+      "closure_aware_recipe": false
+    },
+    "C_source_context_guided_generation": {
+      "fixed_skeleton_class": true,
+      "fixed_source_design_context": true,
+      "closure_aware_recipe": false
+    },
+    "D_source_context_plus_closure_budget": {
+      "fixed_skeleton_class": true,
+      "fixed_source_design_context": true,
+      "closure_aware_recipe": true,
+      "final_controlled_assembly": false
+    },
+    "E_full_pipeline": {
+      "semantic_serialization": true,
+      "source_context_guided_generation": true,
+      "closure_aware_generation": true,
+      "strict_yosys_filtering": true,
+      "controlled_k32_assembly": true
+    }
+  },
+  "metrics": [
+    "generated_row_written_rate",
+    "decode_valid_rate",
+    "strict_pass_rate",
+    "yosys_valid_rate",
+    "k32_reachable_rate",
+    "manifest_valid_rate",
+    "assembly_pass_rate",
+    "covered_class_count",
+    "failure_class_distribution"
+  ],
+  "run_policy": "configuration only; no large-scale run launched by this scaffold"
+}

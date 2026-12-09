@@ -1,0 +1,34 @@
+{
+  "tasks": [
+    "HPWL/wirelength prediction",
+    "long-net classification",
+    "congestion proxy prediction",
+    "QoR proxy prediction"
+  ],
+  "split_policy": "design-level split: generated_data_source_designs subset of train_real_designs; disjoint from test_real_designs",
+  "experiment_groups": [
+    "real-only",
+    "generated-only",
+    "real+generated",
+    "generated pretrain+real finetune"
+  ],
+  "gnn_models": [
+    "GCN",
+    "GraphSAGE",
+    "GAT"
+  ],
+  "regression_metrics": [
+    "MAE",
+    "RMSE",
+    "MAPE",
+    "Pearson",
+    "Spearman"
+  ],
+  "classification_metrics": [
+    "Accuracy",
+    "F1",
+    "AUC",
+    "Precision",
+    "Recall"
+  ]
+}

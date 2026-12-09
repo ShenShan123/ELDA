@@ -1,0 +1,23 @@
+{
+  "metrics": [
+    "exact_duplicate_rate",
+    "WL_hash_duplicate_rate",
+    "cell_net_signature_duplicate_rate",
+    "nearest_real_edge_jaccard_similarity",
+    "nearest_real_cell_type_hist_tv",
+    "nearest_real_degree_hist_tv",
+    "nearest_real_fanout_hist_tv",
+    "pairwise_generated_edge_similarity",
+    "pairwise_generated_cell_hist_tv",
+    "pairwise_generated_fanout_hist_tv",
+    "unique_generated_ratio",
+    "unique_WL_hash_count",
+    "generated_pool_diversity_score"
+  ],
+  "comparisons": [
+    "generated candidates vs source partitions",
+    "generated candidates vs all train partitions",
+    "generated candidates within the same k32 pool",
+    "generated candidates across skeleton classes"
+  ]
+}

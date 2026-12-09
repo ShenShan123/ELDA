@@ -1,0 +1,34 @@
+{
+  "method_name": "g2pt",
+  "repo_name": "tufts-ml/G2PT",
+  "local_path": "/path/to/eda_synthesis_baselines/g2pt",
+  "commit_hash": "e8957613d82ca5fdb916f6d63f76110d9431f5e9",
+  "branch": "main",
+  "remote_url": "https://github.com/tufts-ml/G2PT.git",
+  "clone_time": "2026-06-17T20:12:36",
+  "python_version": "3.10.20",
+  "environment_name": "g2pt_env",
+  "environment_python": "/path/to/conda/envs/g2pt_env/bin/python",
+  "dependency_files_found": [
+    "environment_plan.md",
+    "requirements.txt"
+  ],
+  "dependency_install_command": "/path/to/conda/envs/g2pt_env/bin/pip install -r requirements.txt",
+  "datasets_iterable_dataset_available": true,
+  "smoke_test_status": "pass",
+  "smoke_test_report_path": "/path/to/eda_synthesis_baselines/results/g2pt/smoke_test_report.json",
+  "cuda_smoke_user_reported_pass": {
+    "torch": "2.11.0+cu128",
+    "torch.version.cuda": "12.8",
+    "torch.cuda.is_available": true,
+    "detected_gpu": "NVIDIA A100-PCIE-40GB",
+    "source": "user_reported_current_status_before_Phase_2A"
+  },
+  "cuda_smoke_phase2a_probe": {
+    "torch": "2.11.0+cu128",
+    "torch_cuda": "12.8",
+    "cuda_available": false,
+    "gpu": null
+  },
+  "phase2a_status": "Needs adapter before Phase 2B"
+}

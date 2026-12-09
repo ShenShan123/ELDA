@@ -1,0 +1,11 @@
+{
+  "dataset_name": "gc_full_tiny",
+  "prepared_dir": "/path/to/eda_synthesis_baselines/results/g2pt/phase5_tiny/prepared_inputs",
+  "tokenizer_dir": "/path/to/eda_synthesis_baselines/g2pt/tokenizers/gc_full_tiny",
+  "vocab_size": 387,
+  "model_max_length": 6144,
+  "format_conversion_only": true,
+  "source_net_guidance_injected": false,
+  "strict_yosys_repair_injected": false,
+  "controlled_assembly_injected": false
+}

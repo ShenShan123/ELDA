@@ -1,0 +1,172 @@
+diff --git a/configs/general/general_default.yaml b/configs/general/general_default.yaml
+index 85f35f8..5c2a740 100644
+--- a/configs/general/general_default.yaml
++++ b/configs/general/general_default.yaml
+@@ -24,4 +24,6 @@ final_model_chains_to_save: 20
+ #final_model_samples_to_save: 2
+ #final_model_chains_to_save: 1
+ 
+-evaluate_all_checkpoints: False
+\ No newline at end of file
++evaluate_all_checkpoints: False
++limit_test_batches: null  # Optional sampling-only checkpoint evaluation limit.
++sample_only: False  # Skip test likelihood forward passes and only generate final samples.
+diff --git a/src/diffusion_model.py b/src/diffusion_model.py
+index a783ed0..882b321 100644
+--- a/src/diffusion_model.py
++++ b/src/diffusion_model.py
+@@ -65,7 +65,8 @@ class LiftedDenoisingDiffusion(pl.LightningModule):
+         self.sampling_metrics = sampling_metrics
+         self.visualization_tools = visualization_tools
+ 
+-        self.save_hyperparameters(ignore=['train_metrics', 'sampling_metrics'])
++        self.save_hyperparameters(ignore=['dataset_infos', 'train_metrics', 'sampling_metrics',
++                                          'visualization_tools', 'extra_features', 'domain_features'])
+         self.visualization_tools = visualization_tools
+ 
+         self.model = GraphTransformer(n_layers=cfg.model.n_layers,
+@@ -76,8 +77,6 @@ class LiftedDenoisingDiffusion(pl.LightningModule):
+                                       act_fn_in=nn.ReLU(),
+                                       act_fn_out=nn.ReLU())
+ 
+-        self.save_hyperparameters()
+-
+         self.start_epoch_time = None
+         self.train_iterations = None
+         self.val_iterations = None
+diff --git a/src/diffusion_model_discrete.py b/src/diffusion_model_discrete.py
+index 7cdeb85..beaa195 100644
+--- a/src/diffusion_model_discrete.py
++++ b/src/diffusion_model_discrete.py
+@@ -91,7 +91,8 @@ class DiscreteDenoisingDiffusion(pl.LightningModule):
+             self.limit_dist = utils.PlaceHolder(X=x_marginals, E=e_marginals,
+                                                 y=torch.ones(self.ydim_output) / self.ydim_output)
+ 
+-        self.save_hyperparameters(ignore=['train_metrics', 'sampling_metrics'])
++        self.save_hyperparameters(ignore=['dataset_infos', 'train_metrics', 'sampling_metrics',
++                                          'visualization_tools', 'extra_features', 'domain_features'])
+         self.start_epoch_time = None
+         self.train_iterations = None
+         self.val_iterations = None
+@@ -227,6 +228,8 @@ class DiscreteDenoisingDiffusion(pl.LightningModule):
+             utils.setup_wandb(self.cfg)
+ 
+     def test_step(self, data, i):
++        if getattr(self.cfg.general, "sample_only", False):
++            return None
+         dense_data, node_mask = utils.to_dense(data.x, data.edge_index, data.edge_attr, data.batch)
+         dense_data = dense_data.mask(node_mask)
+         noisy_data = self.apply_noise(dense_data.X, dense_data.E, data.y, node_mask)
+@@ -237,23 +240,26 @@ class DiscreteDenoisingDiffusion(pl.LightningModule):
+ 
+     def on_test_epoch_end(self) -> None:
+         """ Measure likelihood on a test set and compute stability metrics. """
+-        metrics = [self.test_nll.compute(), self.test_X_kl.compute(), self.test_E_kl.compute(),
+-                   self.test_X_logp.compute(), self.test_E_logp.compute()]
+-        if wandb.run:
+-            wandb.log({"test/epoch_NLL": metrics[0],
+-                       "test/X_kl": metrics[1],
+-                       "test/E_kl": metrics[2],
+-                       "test/X_logp": metrics[3],
+-                       "test/E_logp": metrics[4]}, commit=False)
+-
+-        self.print(f"Epoch {self.current_epoch}: Test NLL {metrics[0] :.2f} -- Test Atom type KL {metrics[1] :.2f} -- ",
+-                   f"Test Edge type KL: {metrics[2] :.2f}")
+-
+-        test_nll = metrics[0]
+-        if wandb.run:
+-            wandb.log({"test/epoch_NLL": test_nll}, commit=False)
+-
+-        self.print(f'Test loss: {test_nll :.4f}')
++        if getattr(self.cfg.general, "sample_only", False):
++            self.print("Sample-only mode: skipped test likelihood evaluation.")
++        else:
++            metrics = [self.test_nll.compute(), self.test_X_kl.compute(), self.test_E_kl.compute(),
++                       self.test_X_logp.compute(), self.test_E_logp.compute()]
++            if wandb.run:
++                wandb.log({"test/epoch_NLL": metrics[0],
++                           "test/X_kl": metrics[1],
++                           "test/E_kl": metrics[2],
++                           "test/X_logp": metrics[3],
++                           "test/E_logp": metrics[4]}, commit=False)
++
++            self.print(f"Epoch {self.current_epoch}: Test NLL {metrics[0] :.2f} -- Test Atom type KL {metrics[1] :.2f} -- ",
++                       f"Test Edge type KL: {metrics[2] :.2f}")
++
++            test_nll = metrics[0]
++            if wandb.run:
++                wandb.log({"test/epoch_NLL": test_nll}, commit=False)
++
++            self.print(f'Test loss: {test_nll :.4f}')
+ 
+         samples_left_to_generate = self.cfg.general.final_model_samples_to_generate
+         samples_left_to_save = self.cfg.general.final_model_samples_to_save
+diff --git a/src/main.py b/src/main.py
+index 352d566..99d5a9f 100644
+--- a/src/main.py
++++ b/src/main.py
+@@ -99,6 +99,29 @@ def main(cfg: DictConfig):
+                         'sampling_metrics': sampling_metrics, 'visualization_tools': visualization_tools,
+                         'extra_features': extra_features, 'domain_features': domain_features}
+ 
++    elif dataset_config["name"] in ['gc_full_tiny', 'gc_full_pilot', 'gc_full_full_optional']:
++        from datasets.gc_full_dataset import GCFullCircuitDataModule, GCFullDatasetInfos, GCFullSamplingMetrics
++        from analysis.visualization import NonMolecularVisualization
++
++        datamodule = GCFullCircuitDataModule(cfg)
++        dataset_infos = GCFullDatasetInfos(datamodule, dataset_config)
++        train_metrics = TrainAbstractMetricsDiscrete() if cfg.model.type == 'discrete' else TrainAbstractMetrics()
++        sampling_metrics = GCFullSamplingMetrics(datamodule)
++        visualization_tools = NonMolecularVisualization()
++
++        if cfg.model.type == 'discrete' and cfg.model.extra_features is not None:
++            extra_features = ExtraFeatures(cfg.model.extra_features, dataset_info=dataset_infos)
++        else:
++            extra_features = DummyExtraFeatures()
++        domain_features = DummyExtraFeatures()
++
++        dataset_infos.compute_input_output_dims(datamodule=datamodule, extra_features=extra_features,
++                                                domain_features=domain_features)
++
++        model_kwargs = {'dataset_infos': dataset_infos, 'train_metrics': train_metrics,
++                        'sampling_metrics': sampling_metrics, 'visualization_tools': visualization_tools,
++                        'extra_features': extra_features, 'domain_features': domain_features}
++
+     elif dataset_config["name"] in ['qm9', 'guacamol', 'moses']:
+         from metrics.molecular_metrics import TrainMolecularMetrics, SamplingMolecularMetrics
+         from metrics.molecular_metrics_discrete import TrainMolecularMetricsDiscrete
+@@ -187,11 +210,16 @@ def main(cfg: DictConfig):
+         print("[WARNING]: Run is called 'debug' -- it will run with fast_dev_run. ")
+ 
+     use_gpu = cfg.general.gpus > 0 and torch.cuda.is_available()
++    trainer_strategy = "ddp_find_unused_parameters_true" if cfg.general.gpus > 1 else "auto"
++    limit_test_batches = cfg.general.limit_test_batches
++    if limit_test_batches is None:
++        limit_test_batches = 1.0
+     trainer = Trainer(gradient_clip_val=cfg.train.clip_grad,
+-                      strategy="ddp_find_unused_parameters_true",  # Needed to load old checkpoints
++                      strategy=trainer_strategy,  # DDP is only needed for multi-GPU runs.
+                       accelerator='gpu' if use_gpu else 'cpu',
+                       devices=cfg.general.gpus if use_gpu else 1,
+                       max_epochs=cfg.train.n_epochs,
++                      limit_test_batches=limit_test_batches,
+                       check_val_every_n_epoch=cfg.general.check_val_every_n_epochs,
+                       fast_dev_run=cfg.general.name == 'debug',
+                       enable_progress_bar=False,
+diff --git a/src/utils.py b/src/utils.py
+index 35a7103..c24dbe4 100644
+--- a/src/utils.py
++++ b/src/utils.py
+@@ -132,8 +132,10 @@ class PlaceHolder:
+ 
+ 
+ def setup_wandb(cfg):
++    if str(cfg.general.wandb).lower() in ["disabled", "false", "none"]:
++        return
+     config_dict = omegaconf.OmegaConf.to_container(cfg, resolve=True, throw_on_missing=True)
+     kwargs = {'name': cfg.general.name, 'project': f'graph_ddm_{cfg.dataset.name}', 'config': config_dict,
+               'settings': wandb.Settings(_disable_stats=True), 'reinit': True, 'mode': cfg.general.wandb}
+     wandb.init(**kwargs)
+-    wandb.save('*.txt')
+\ No newline at end of file
++    wandb.save('*.txt')

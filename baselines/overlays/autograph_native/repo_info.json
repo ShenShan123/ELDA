@@ -1,0 +1,19 @@
+{
+  "method_name": "autograph_native",
+  "repo_name": "BorgwardtLab/AutoGraph",
+  "local_path": "/path/to/eda_synthesis_baselines/autograph_native",
+  "commit_hash": "3dd81701f533781e390919f0858a57dd5e4089ab",
+  "branch": "main",
+  "remote_url": "https://github.com/BorgwardtLab/AutoGraph.git",
+  "clone_time": "2026-06-17T19:54:42",
+  "python_version": "3.11.14",
+  "environment_name": "autograph_native_env",
+  "dependency_files_found": [
+    "README.md",
+    "configs/test.yaml",
+    "configs/train.yaml",
+    "environment.yaml",
+    "pyproject.toml"
+  ],
+  "smoke_test_status": "pass"
+}

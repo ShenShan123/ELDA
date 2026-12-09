@@ -1,0 +1,295 @@
+diff --git a/datasets_utils.py b/datasets_utils.py
+index e6ef0d2..5b599f9 100755
+--- a/datasets_utils.py
++++ b/datasets_utils.py
+@@ -3,11 +3,13 @@ from rdkit import Chem
+ from rdkit.Chem import rdchem
+ from torch.utils.data import Dataset
+ import torch
++import json
+ from torch_geometric.utils import degree
+ from torch_geometric.data import Data
+ from collections import deque
+ import numpy as np
+ import os
++from pathlib import Path
+ from torch_geometric.utils import to_networkx
+ from torch_geometric.utils.convert import from_networkx
+ import re
+@@ -212,6 +214,31 @@ class NumpyBinDataset(Dataset):
+         
+         return self.process_fn({'x': x, 'edge_index': edge_index, 'edge_attr': edge_attr})
+ 
++
++class JsonlSequenceDataset(Dataset):
++    def __init__(self, jsonl_path, tokenizer):
++        self.jsonl_path = Path(jsonl_path)
++        if not self.jsonl_path.exists():
++            raise FileNotFoundError(f"GC_FULL tiny JSONL not found: {self.jsonl_path}")
++        self.tokenizer = tokenizer
++        self.records = []
++        with self.jsonl_path.open() as f:
++            for line in f:
++                if line.strip():
++                    self.records.append(json.loads(line))
++
++    def __len__(self):
++        return len(self.records)
++
++    def __getitem__(self, idx):
++        text = self.records[idx]["native_sequence"]
++        data = self.tokenizer([text], padding='max_length', truncation=True, return_tensors='pt')
++        data['input_ids'] = data['input_ids'].squeeze(0)
++        data['attention_mask'] = data['attention_mask'].squeeze(0)
++        data['labels'] = data['input_ids'].clone()
++        return data
++
++
+ def randperm_node(x, edge_index):
+     num_nodes = x.shape[0]
+ 
+@@ -367,6 +394,22 @@ def to_seq_by_deg(data, atom_type, bond_type):
+     return {"text": [" ".join(ctx + outputs)]}
+ 
+ def get_datasets(dataset_name, tokenizer, order='bfs'):
++    if dataset_name in {
++        'gc_full_tiny', 'gc_full_pilot', 'gc_full_full',
++        'gc_full_full_labeled',
++    }:
++        env_key = f"G2PT_{dataset_name.upper()}_DIR"
++        default_dirs = {
++            'gc_full_tiny': '/path/to/eda_synthesis_baselines/results/g2pt/phase5_tiny/prepared_inputs',
++            'gc_full_pilot': '/path/to/eda_synthesis_baselines/results/g2pt/phase5_3_pilot/prepared_inputs',
++            'gc_full_full': '/path/to/eda_synthesis_baselines/results/g2pt/phase6_full/prepared_inputs',
++            'gc_full_full_labeled': '/path/to/eda_synthesis_baselines/results/g2pt/phase6_full_labeled/prepared_inputs',
++        }
++        base = Path(os.environ.get(env_key, default_dirs[dataset_name]))
++        train_datasets = JsonlSequenceDataset(base / 'train_g2pt_sequences.jsonl', tokenizer)
++        eval_datasets = JsonlSequenceDataset(base / 'val_g2pt_sequences.jsonl', tokenizer)
++        return train_datasets, eval_datasets
++
+     if order == 'bfs':
+         order_function = to_seq_by_bfs
+     elif order == 'deg':
+diff --git a/model.py b/model.py
+index 6583abe..4d57f3d 100644
+--- a/model.py
++++ b/model.py
+@@ -239,6 +239,9 @@ class GPT(nn.Module):
+                                 resid_pdrop=gptconf.dropout,
+                                 embd_pdrop=gptconf.dropout,
+                                 attn_pdrop=gptconf.dropout,
++                                bos_token_id=None,
++                                eos_token_id=None,
++                                pad_token_id=None,
+                                 use_cache=True)
+ 
+         hf_model = GPT2LMHeadModel(hf_config)
+diff --git a/sample.py b/sample.py
+index 3a1d312..0d02512 100644
+--- a/sample.py
++++ b/sample.py
+@@ -15,6 +15,8 @@ def parse_args():
+     parser = argparse.ArgumentParser(description='Sample from a trained model')
+     parser.add_argument('--out_dir', type=str, default='results/moses-small-bfs',
+                         help='Directory containing model checkpoint')
++    parser.add_argument('--checkpoint_name', type=str, default='ckpt.pt',
++                        help='Checkpoint filename inside out_dir')
+     parser.add_argument('--tokenizer_path', type=str, default='tokenizers/moses',
+                         help='Path to tokenizer') 
+     parser.add_argument('--batch_size', type=int, default=512,
+@@ -23,16 +25,28 @@ def parse_args():
+                         help='Number of samples to generate')
+     parser.add_argument('--seed', type=int, default=1337,
+                         help='Random seed')
++    parser.add_argument('--max_length', type=int, default=None,
++                        help='Maximum generated sequence length; defaults to tokenizer.model_max_length')
++    parser.add_argument('--device', type=str, default='auto',
++                        help='Device for sampling: auto, cuda, cuda:0, or cpu')
+     return parser.parse_args()
+ 
+-def setup_device(seed):
+-    device = 'cuda' if torch.cuda.is_available() else 'cpu'
+-    dtype = 'bfloat16' if torch.cuda.is_available() and torch.cuda.is_bf16_supported() else 'float16'
++def setup_device(seed, requested_device='auto'):
++    if requested_device == 'auto':
++        device = 'cuda' if torch.cuda.is_available() else 'cpu'
++    else:
++        device = requested_device
++    if device.startswith('cuda') and not torch.cuda.is_available():
++        raise RuntimeError('CUDA was requested for sampling, but torch.cuda.is_available() is false')
++    if device.startswith('cuda'):
++        torch.empty(1, device=device)
++    dtype = 'bfloat16' if device.startswith('cuda') and torch.cuda.is_bf16_supported() else 'float16'
+     
+     torch.manual_seed(seed)
+-    torch.cuda.manual_seed(seed)
+-    torch.backends.cuda.matmul.allow_tf32 = True
+-    torch.backends.cudnn.allow_tf32 = True
++    if device.startswith('cuda'):
++        torch.cuda.manual_seed(seed)
++        torch.backends.cuda.matmul.allow_tf32 = True
++        torch.backends.cudnn.allow_tf32 = True
+     
+     device_type = 'cuda' if 'cuda' in device else 'cpu'
+     ptdtype = {'float32': torch.float32, 'bfloat16': torch.bfloat16, 'float16': torch.float16}[dtype]
+@@ -40,9 +54,9 @@ def setup_device(seed):
+     
+     return device, ctx
+ 
+-def load_model(out_dir, device):
+-    ckpt_path = os.path.join(out_dir, 'ckpt.pt')
+-    checkpoint = torch.load(ckpt_path, map_location=device)
++def load_model(out_dir, device, checkpoint_name='ckpt.pt'):
++    ckpt_path = os.path.join(out_dir, checkpoint_name)
++    checkpoint = torch.load(ckpt_path, map_location='cpu')
+     gptconf = GPTConfig(**checkpoint['model_args'])
+     model = GPT(gptconf)
+     
+@@ -59,7 +73,38 @@ def load_model(out_dir, device):
+     
+     return hf_model
+ 
+-def generate_sequences(model, tokenizer, batch_size, num_samples, device, prefix=None, temperature=1.0):
++def configure_generation_special_tokens(model, tokenizer, eos_token='<eoc>'):
++    if tokenizer.bos_token is None:
++        tokenizer.bos_token = '<boc>'
++    tokenizer.eos_token = eos_token
++    if tokenizer.pad_token is None:
++        tokenizer.pad_token = '[PAD]'
++
++    bos_id = tokenizer.bos_token_id
++    eos_id = tokenizer.eos_token_id
++    pad_id = tokenizer.pad_token_id
++    if bos_id is None:
++        bos_id = tokenizer.convert_tokens_to_ids('<boc>')
++    if eos_id is None:
++        eos_id = tokenizer.convert_tokens_to_ids(eos_token)
++    if pad_id is None:
++        pad_id = tokenizer.convert_tokens_to_ids('[PAD]')
++
++    vocab_size = len(tokenizer)
++    for name, token_id in [('bos_token_id', bos_id), ('eos_token_id', eos_id), ('pad_token_id', pad_id)]:
++        if token_id is None or token_id < 0 or token_id >= vocab_size:
++            raise ValueError(f'{name}={token_id} is outside tokenizer range 0..{vocab_size - 1}')
++
++    model.config.bos_token_id = bos_id
++    model.config.eos_token_id = eos_id
++    model.config.pad_token_id = pad_id
++    if hasattr(model, 'generation_config'):
++        model.generation_config.bos_token_id = bos_id
++        model.generation_config.eos_token_id = eos_id
++        model.generation_config.pad_token_id = pad_id
++    return bos_id, eos_id, pad_id
++
++def generate_sequences(model, tokenizer, batch_size, num_samples, device, prefix=None, temperature=1.0, max_length=None):
+     if prefix is None:
+         inputs = tokenizer(['<boc>']*batch_size, return_tensors="pt")
+     else:
+@@ -73,7 +118,8 @@ def generate_sequences(model, tokenizer, batch_size, num_samples, device, prefix
+         ids = model.generate(
+             input_ids,
+             attention_mask=attention_mask,
+-            max_length=tokenizer.model_max_length,
++            max_length=max_length or tokenizer.model_max_length,
++            bos_token_id=model.config.bos_token_id,
+             pad_token_id=tokenizer.pad_token_id,
+             eos_token_id=tokenizer.eos_token_id,
+             do_sample=True,
+@@ -86,12 +132,17 @@ def generate_sequences(model, tokenizer, batch_size, num_samples, device, prefix
+ 
+ if __name__ == '__main__':
+     args = parse_args()
+-    device, ctx = setup_device(args.seed)
++    device, ctx = setup_device(args.seed, args.device)
++    print(f'sampling_device: {device}')
+     
+     tokenizer = AutoTokenizer.from_pretrained(args.tokenizer_path)
+-    model = load_model(args.out_dir, device)
++    model = load_model(args.out_dir, device, args.checkpoint_name)
++    is_graph_tokenizer = any(dataset_name in args.tokenizer_path for dataset_name in ['planar', 'sbm', 'tree', 'lobster', 'gc_full_tiny', 'gc_full_pilot', 'gc_full_full'])
++    generation_eos_token = '<eog>' if is_graph_tokenizer else '<eoc>'
++    bos_id, eos_id, pad_id = configure_generation_special_tokens(model, tokenizer, eos_token=generation_eos_token)
++    print(f'generation_special_token_ids: bos={bos_id} eos={eos_id} pad={pad_id} eos_token={generation_eos_token} vocab_size={len(tokenizer)}')
+     
+-   
++    generated_sequences = []
+     if any(dataset_name in args.tokenizer_path for dataset_name in ['guacamol', 'qm9', 'moses']):
+         with ctx:
+             generated_sequences = generate_sequences(
+@@ -100,6 +151,7 @@ if __name__ == '__main__':
+                 args.batch_size,
+                 args.num_samples,
+                 device,
++                max_length=args.max_length,
+             )
+         # save smiles
+         smiles = []
+@@ -120,7 +172,7 @@ if __name__ == '__main__':
+         smiles = [str(s) for s in smiles]
+         open(f'{args.out_dir}/generated_smiles.txt', 'w').write('\n'.join(smiles))
+         
+-    elif any(dataset_name in args.tokenizer_path for dataset_name in ['planar', 'sbm', 'tree', 'lobster']):
++    elif is_graph_tokenizer:
+         if 'planar' in args.tokenizer_path:
+             prefix = sum([['NODE', f'IDX_{i}', '<sepc>'] for i in range(64)],[])
+             prefix[-1] = '<eoc>'
+@@ -138,6 +190,7 @@ if __name__ == '__main__':
+                 device,
+                 prefix=prefix,
+                 temperature=temperature,
++                max_length=args.max_length,
+             )
+         # save nx graph
+         import pickle
+@@ -151,3 +204,5 @@ if __name__ == '__main__':
+                 continue
+         open(f'{args.out_dir}/generated_graphs.pkl', 'wb').write(pickle.dumps(nx_graphs))
+ 
++    if generated_sequences:
++        open(f'{args.out_dir}/generated_sequences.txt', 'w').write('\n'.join(generated_sequences))
+diff --git a/train.py b/train.py
+index fb76ab2..bddffb9 100644
+--- a/train.py
++++ b/train.py
+@@ -77,9 +77,12 @@ config_keys = [k for k, v in globals().items() if not k.startswith('_') and isin
+ exec(open('configurator.py').read())  # Override settings from command line or config file
+ config = {k: globals()[k] for k in config_keys}  # Configuration dictionary for logging
+ # -----------------------------------------------------------------------------
+-if wandb_log:
++if wandb_log and wandb_run_name is None:
+     wandb_run_name = f"{dataset}-{model_name}-{ordering}"
+-out_dir = f'results/{wandb_run_name}'
++if wandb_run_name is None:
++    wandb_run_name = f"{dataset}-{model_name}-{ordering}"
++if out_dir == 'out':
++    out_dir = f'results/{wandb_run_name}'
+ # -----------------------------------------------------------------------------
+ # various inits, derived attributes, I/O setup
+ ddp = int(os.environ.get('RANK', -1)) != -1 # is this a ddp run?
+@@ -337,8 +340,10 @@ while True:
+                         "lr": lr,
+                         "mfu": running_mfu*100, # convert to percentage
+                     })
+-                if losses['val'] < best_val_loss or always_save_checkpoint:
++                is_best = losses['val'] < best_val_loss
++                if is_best:
+                     best_val_loss = losses['val']
++                if is_best or always_save_checkpoint:
+                     if iter_num > 0:
+                         checkpoint = {
+                             'model': raw_model.state_dict(),
+@@ -350,10 +355,12 @@ while True:
+                         }
+                         print(f"saving checkpoint to {out_dir}")
+                         torch.save(checkpoint, os.path.join(out_dir, 'ckpt.pt'))
++                        if is_best:
++                            print(f"saving best checkpoint to {out_dir}")
++                            torch.save(checkpoint, os.path.join(out_dir, 'ckpt_best.pt'))
+ 
+     if iter_num > max_iters:
+         break
+ 
+ if ddp:
+     destroy_process_group()
+-

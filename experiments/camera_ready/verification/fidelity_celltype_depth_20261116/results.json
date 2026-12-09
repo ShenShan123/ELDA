@@ -1,0 +1,68 @@
+{
+ "Real (test)": {
+  "n": 11390,
+  "ok": 11390,
+  "failed": 0,
+  "cyclic": 0,
+  "cell_type_tv": 0.0,
+  "logic_depth_w1": 0.0,
+  "depth_median": 4.0,
+  "depth_p90": 6.0,
+  "errors": []
+ },
+ "ELDA": {
+  "n": 1024,
+  "ok": 1024,
+  "failed": 0,
+  "cyclic": 0,
+  "cell_type_tv": 0.20782925137760408,
+  "logic_depth_w1": 0.25636420379719066,
+  "depth_median": 4.0,
+  "depth_p90": 6.0,
+  "errors": []
+ },
+ "ELDA (Verilog check)": {
+  "n": 1024,
+  "ok": 1024,
+  "failed": 0,
+  "cyclic": 0,
+  "cell_type_tv": 0.20782925137760408,
+  "logic_depth_w1": 0.25636420379719066,
+  "depth_median": 4.0,
+  "depth_p90": 6.0,
+  "errors": []
+ },
+ "autograph": {
+  "n": 1024,
+  "ok": 1024,
+  "failed": 0,
+  "cyclic": 658,
+  "cell_type_tv": 0.3528876999865193,
+  "logic_depth_w1": 5.756987962789716,
+  "depth_median": 9.0,
+  "depth_p90": 15.0,
+  "errors": []
+ },
+ "g2pt": {
+  "n": 1024,
+  "ok": 1024,
+  "failed": 0,
+  "cyclic": 711,
+  "cell_type_tv": 0.23346500952379562,
+  "logic_depth_w1": 5.55265478658203,
+  "depth_median": 9.0,
+  "depth_p90": 15.0,
+  "errors": []
+ },
+ "digress": {
+  "n": 1024,
+  "ok": 1024,
+  "failed": 0,
+  "cyclic": 611,
+  "cell_type_tv": 0.2654082140076745,
+  "logic_depth_w1": 3.9408220966099567,
+  "depth_median": 7.0,
+  "depth_p90": 12.0,
+  "errors": []
+ }
+}

@@ -1,0 +1,41 @@
+{
+  "phase": "phase5_g2pt_graphgpt_dataset_backed_recovery",
+  "created_at": "2026-06-21T11:56:46",
+  "dataset": "CIRCUIT_PIN_SLOT_PARTITION_V2_1_GC_FULL",
+  "dataset_path": "/path/to/elda_data/CIRCUIT_PIN_SLOT_PARTITION_V2_1_GC_FULL",
+  "default_execution_level": "tiny_only",
+  "tiny": {
+    "train_graphs": 512,
+    "val_graphs": 128,
+    "test_graphs": 128,
+    "generated_samples": 128,
+    "max_epochs": 2,
+    "purpose": "generation_smoke"
+  },
+  "pilot": {
+    "train_graphs": 5000,
+    "val_graphs": 512,
+    "test_graphs": 512,
+    "generated_samples": 512,
+    "max_epochs": 5,
+    "purpose": "candidate_level_pilot",
+    "run_only_if_tiny_pass": true
+  },
+  "full": {
+    "train_graphs": 173700,
+    "val_graphs": 10054,
+    "test_graphs": 11681,
+    "generated_samples": 1024,
+    "max_epochs": "10 to 20",
+    "purpose": "final_full_train_split_baseline",
+    "run_only_if_tiny_and_pilot_pass": true
+  },
+  "selected_tiny_counts": {
+    "train": 512,
+    "val": 128,
+    "test": 128
+  },
+  "source_net_guidance_injected": false,
+  "strict_yosys_repair_injected": false,
+  "controlled_assembly_injected": false
+}

@@ -1,0 +1,14 @@
+{
+  "phase": "baseline_phase1_small_dryrun",
+  "max_graphs_per_method": 8,
+  "max_generation_samples": 8,
+  "use_same_train_split": true,
+  "use_same_test_split": true,
+  "write_outputs_to_results_only": true,
+  "no_main_method_code_modification": true,
+  "no_baseline_log_in_main_logs": true,
+  "candidate_level_eval_enabled": true,
+  "assembly_level_eval_enabled": false,
+  "full_training_enabled": false,
+  "full_assembly_enabled": false
+}

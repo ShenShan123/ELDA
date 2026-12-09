@@ -1,0 +1,51 @@
+diff --git a/autograph/datamodules/data/sent_utils.pyx b/autograph/datamodules/data/sent_utils.pyx
+index 14bde58..d1675fe 100644
+--- a/autograph/datamodules/data/sent_utils.pyx
++++ b/autograph/datamodules/data/sent_utils.pyx
+@@ -170,14 +170,17 @@ def sample_labeled_sent(
+         int[:] indptr = csr_matrix.indptr
+         int num_nodes = csr_matrix.shape[0]
+         int num_edges = indices.shape[0]
+-        int num_node_features = node_labels.shape[1]
+-        int num_edge_features = edge_labels.shape[1]
++
++    if num_nodes <= 0:
++        return np.empty((0,), dtype=np.int64), np.empty((0,), dtype=np.int64)
+ 
+     if seq_length < 0:
+         if num_nodes == 0 or num_nodes == 1:
+             seq_length = 20
+         else:
+-            seq_length = 2 * (num_nodes * (1 + num_node_features) + num_edges * (1 + num_edge_features))
++            # Labels are scalar tokens. This upper bound covers node/edge labels,
++            # trail resets, adjacency delimiters, and adjacency references.
++            seq_length = 4 * (num_nodes + num_edges + 1)
+ 
+     cdef:
+         uint32_t rand_r_state_seed = rng.randint(0, RAND_R_MAX)
+diff --git a/autograph/datamodules/data/sent_utils_wrapper.py b/autograph/datamodules/data/sent_utils_wrapper.py
+index f53ae2c..7bf9404 100644
+--- a/autograph/datamodules/data/sent_utils_wrapper.py
++++ b/autograph/datamodules/data/sent_utils_wrapper.py
+@@ -1,8 +1,21 @@
++import glob
++import os
++
+ import torch
+ import numpy as np
+ from torch_geometric import utils
+ import pyximport
+ 
++def _ensure_fresh_sent_utils_binary():
++    this_dir = os.path.dirname(__file__)
++    pyx_path = os.path.join(this_dir, "sent_utils.pyx")
++    pyx_mtime = os.path.getmtime(pyx_path)
++    for so_path in glob.glob(os.path.join(this_dir, "sent_utils*.so")):
++        if os.path.getmtime(so_path) < pyx_mtime:
++            os.remove(so_path)
++
++
++_ensure_fresh_sent_utils_binary()
+ pyximport.install(setup_args={"include_dirs": np.get_include()}, inplace=True)
+ from .sent_utils import (
+     sample_sent,

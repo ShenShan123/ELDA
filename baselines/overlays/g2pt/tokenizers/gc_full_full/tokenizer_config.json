@@ -1,0 +1,11 @@
+{
+  "backend": "tokenizers",
+  "bos_token": "<boc>",
+  "clean_up_tokenization_spaces": false,
+  "eos_token": "<eoc>",
+  "mask_token": "[MASK]",
+  "model_max_length": 6144,
+  "pad_token": "[PAD]",
+  "tokenizer_class": "PreTrainedTokenizerFast",
+  "unk_token": "[UNK]"
+}

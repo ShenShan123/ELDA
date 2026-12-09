@@ -11,7 +11,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 LEGACY = "auto" + "graph"
-OLD_ABSOLUTE_ROOT = "/" + "home" + "/yuany/work/" + "Auto" + "Graph"
+OLD_ABSOLUTE_ROOT = "/" + "home" + "/"
 TEXT_SUFFIXES = {
     ".py", ".pyx", ".yaml", ".yml", ".toml", ".sh", ".json", ".txt", ".csv"
 }

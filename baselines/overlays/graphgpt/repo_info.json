@@ -1,0 +1,17 @@
+{
+  "method_name": "graphgpt",
+  "repo_name": "alibaba/graph-gpt",
+  "local_path": "/path/to/eda_synthesis_baselines/graphgpt",
+  "commit_hash": "69e007169b7a177d32bb43f7a2af68567fc58539",
+  "branch": "main",
+  "remote_url": "https://github.com/alibaba/graph-gpt.git",
+  "clone_time": "2026-06-17T19:54:49",
+  "python_version": "3.11.14",
+  "environment_name": "graphgpt_env",
+  "dependency_files_found": [
+    "README.md",
+    "configs/config.yaml",
+    "requirements.txt"
+  ],
+  "smoke_test_status": "pass"
+}

@@ -1,0 +1,15 @@
+{
+  "name": "ELDA frozen-pool stitching timing augmentation preliminary experiment",
+  "date": "2026-10-25",
+  "generator_policy": "No retraining or new generation. Fixed readable eligible subset from pilot_fullpool_v3.",
+  "task": "Nangate45 combinational maximum PI-to-PO cell/pin-load arrival in ns",
+  "label": {"tool": "/usr/bin/sta", "liberty_corner": "typical", "input_arrival_ns": 0, "input_slew_ns": 0.02, "output_load_ff": 5, "parasitics": "none", "optimization": "none"},
+  "augmentation": {"count": 256, "target_cells": 128, "relative_tolerance": 0.10, "min_components": 2, "max_components": 32, "bridge_cap": 64, "seed": 20261025, "selection": "structural eligibility and cell budget only; no label-dependent selection"},
+  "predictor": {"architecture": "four-layer bidirectional pin-aware message-passing network", "hidden": 64, "layers": 4, "batch_size": 16, "learning_rate": 0.001, "weight_decay": 0.0001, "max_steps": 5000, "validation_interval": 250, "seeds": [0, 1, 2], "real_budgets": [64, 256], "base_batch_fraction": 0.5, "checkpoint_selection": "lowest real validation MAE", "cpu_threads": 2},
+  "controls": ["real_only", "real_stitch", "frequency_stitch", "elda_stitch", "extra_real"],
+  "primary_metric": "sample MAE on real held-out test families; paired family-cluster bootstrap",
+  "additional_metrics": ["family macro MAE", "Spearman", "R2", "RMSE"],
+  "simple_baseline": {"name": "Ridge on cell histogram, size, graph depth, fanout and interface counts", "alpha": 1.0},
+  "evaluation_policy": "Train all predefined groups and seeds before reporting test metrics. No best-seed or test-subset selection.",
+  "scope": "Preliminary utility for this specified prediction task; not specification correctness or routed timing, and not a capacity-matched generator comparison."
+}

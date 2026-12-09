@@ -1300,6 +1300,7 @@ class HFSequenceModel(nn.Module):
 
         logits_processor = None
         processors = []
+        grammar_processor = None
         if self.tokenizer.labeled_graph:
             processors.append(StartWithNodeIndex(self.tokenizer, input_ids.device))
             processors.append(
@@ -1321,12 +1322,13 @@ class HFSequenceModel(nn.Module):
             pass
         if (not getattr(self.tokenizer, "labeled_graph", False)) and bool(pin_slot_mask):
             if bool(getattr(self.tokenizer, "is_source_net_tokenizer", False)):
-                processors.append(ELDAGrammar(
+                grammar_processor = ELDAGrammar(
                     self.tokenizer,
                     batch_size,
                     input_ids.device,
                     mask_mode=pin_slot_mask_mode,
-                ))
+                )
+                processors.append(grammar_processor)
                 try:
                     self.tokenizer.last_grammar_processor_created = True
                     self.tokenizer.last_grammar_processor_name = "ELDAGrammar"
@@ -1397,11 +1399,23 @@ class HFSequenceModel(nn.Module):
             max_length=max_length,
             logits_processor=logits_processor,
         )
+        if grammar_processor is not None:
+            self.tokenizer.last_generation_dead_ends = list(
+                grammar_processor.dead_ends
+            )
         edge_index_list = []
         for i in range(batch_size):
             if return_sent:
                 edge_index = walk_idx[i]
             else:
+                if (
+                    grammar_processor is not None
+                    and grammar_processor.dead_ends[i] is not None
+                ):
+                    raise GrammarDeadEndError(
+                        "ELDA constrained decoding reached an empty legal-token "
+                        f"set: {grammar_processor.dead_ends[i]}"
+                    )
                 edge_index = self.tokenizer.decode(walk_idx[i])
             edge_index_list.append(edge_index)
         return edge_index_list
@@ -1776,8 +1790,21 @@ class NetTokenBias(LogitsProcessor):
         return scores
 
 
+class GrammarDeadEndError(RuntimeError):
+    """Raised when constrained generation has no grammar-legal continuation."""
+
+
 class ELDAGrammar(LogitsProcessor):
     """Stateful grammar for ELDA compact-load object-table generation."""
+
+    # Static capacitated flow is inexpensive enough for a wider tail.  The
+    # exact search additionally sees cycles formed jointly by future edges.
+    # Keeping its horizon above eight is important: with the old limit, a
+    # 10 -> 9 demand transition could pass the static test and only discover
+    # at 9 -> 8 that every continuation was cyclic, leaving an open
+    # SOURCE_LOAD record with no legal demand token.
+    TOPOLOGY_FLOW_TAIL_LIMIT = 32
+    TOPOLOGY_EXACT_TAIL_LIMIT = 12
 
     FEATURE_NAMES = (
         "gale_ryser",
@@ -1876,6 +1903,7 @@ class ELDAGrammar(LogitsProcessor):
             self.features.update({name: bool(value) for name, value in features.items()})
         self.processed = [1] * int(batch_size)
         self.states = [self._new_state() for _ in range(int(batch_size))]
+        self.dead_ends = [None] * int(batch_size)
         self._gale_cache = OrderedDict()
         self._mask_index_cache = OrderedDict()
         self._cache_limit = 4096
@@ -2385,7 +2413,7 @@ class ELDAGrammar(LogitsProcessor):
         ]
         # Exact flow is only needed in the tail, where topology forbidden edges
         # can invalidate a degree-only Gale-Ryser result.
-        if len(remaining_demands) > 32:
+        if len(remaining_demands) > self.TOPOLOGY_FLOW_TAIL_LIMIT:
             return True
 
         cell_demands = {}
@@ -2451,7 +2479,7 @@ class ELDAGrammar(LogitsProcessor):
             allow_parallel_edges=not self.features["same_cell_exclusion"],
         ):
             return False
-        if len(remaining_demands) > 8:
+        if len(remaining_demands) > self.TOPOLOGY_EXACT_TAIL_LIMIT:
             return True
 
         # Static flow does not see cycles formed jointly by two future edges.
@@ -3539,6 +3567,14 @@ class ELDAGrammar(LogitsProcessor):
             self.processed[row] = int(input_ids.shape[1])
             allowed = self._allowed(state)
             if not allowed:
+                self.dead_ends[row] = {
+                    "expect": str(state.get("expect")),
+                    "sequence_length": int(input_ids.shape[1]),
+                    "assigned_demands": int(len(state.get("assigned", ()))),
+                    "total_demands": int(len(state.get("demands", ()))),
+                    "emitted_sources": int(len(state.get("emitted_sources", ()))),
+                    "total_sources": int(len(state.get("sources", ()))),
+                }
                 scores[row].fill_(-float("inf"))
                 continue
             indices = self._mask_indices(allowed, scores.device)
@@ -3553,12 +3589,14 @@ class SafeGenerationLogits(LogitsProcessor):
 
     Practical generation should terminate a dead-end partial sample, not pass
     NaN/Inf/all--inf logits to torch multinomial where CUDA raises a device-side
-    assert. This processor must be last in the generation processor chain.
+    assert. A dead end is forced deterministically to EOS. PAD is deliberately
+    excluded: it is padding, not a grammar token, and sampling it inside an
+    open record turns a decoder dead end into a misleading parser failure.
+    This processor must be last in the generation processor chain.
     """
 
     def __init__(self, tokenizer):
         self.eos = int(getattr(tokenizer, 'eos', 0))
-        self.pad = int(getattr(tokenizer, 'pad', self.eos))
 
     def __call__(self, input_ids, scores):
         scores = torch.nan_to_num(scores, nan=float('-inf'), posinf=1.0e4, neginf=float('-inf'))
@@ -3567,8 +3605,6 @@ class SafeGenerationLogits(LogitsProcessor):
             fallback = torch.full_like(scores, float('-inf'))
             if 0 <= self.eos < int(scores.shape[-1]):
                 fallback[:, self.eos] = 0.0
-            if 0 <= self.pad < int(scores.shape[-1]):
-                fallback[:, self.pad] = 0.0
             scores = torch.where(finite_rows.unsqueeze(1), scores, fallback)
         return scores
 

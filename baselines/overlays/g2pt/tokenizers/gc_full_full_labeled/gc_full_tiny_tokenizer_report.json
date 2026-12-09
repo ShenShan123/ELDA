@@ -1,0 +1,11 @@
+{
+  "dataset_name": "gc_full_full_labeled",
+  "prepared_dir": "/path/to/eda_synthesis_baselines/results/g2pt/phase6_full_labeled_e25_v2/prepared_inputs",
+  "tokenizer_dir": "/path/to/eda_synthesis_baselines/g2pt/tokenizers/gc_full_full_labeled",
+  "vocab_size": 614,
+  "model_max_length": 6144,
+  "format_conversion_only": true,
+  "source_net_guidance_injected": false,
+  "strict_yosys_repair_injected": false,
+  "controlled_assembly_injected": false
+}

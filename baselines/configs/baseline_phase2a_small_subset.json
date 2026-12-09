@@ -1,0 +1,74 @@
+{
+  "phase": "baseline_phase2a_adapter_construction_small_candidate_dryrun",
+  "max_graphs_per_method": 8,
+  "max_generation_samples": 8,
+  "candidate_level_eval_enabled": true,
+  "assembly_level_eval_enabled": false,
+  "full_training_enabled": false,
+  "full_generation_enabled": false,
+  "controlled_k32_assembly_enabled": false,
+  "no_main_method_code_modification": true,
+  "no_baseline_log_in_main_logs": true,
+  "subset": [
+    {
+      "sample_id": "hub_fanout_heavy_0",
+      "source_design_context": "verilog_ethernet_udp_core__area1",
+      "skeleton_class": "hub_fanout_heavy",
+      "partition_id": "0",
+      "graph_path": "/path/to/elda_data/CIRCUIT_SOURCE_NET_PARTITION_V4_1_ROLE3FIX/partitions/graphs/verilog_ethernet_udp_core__area1__p0.pt",
+      "sequence_path": "",
+      "verilog_path": "",
+      "metadata_path": "",
+      "selection_source": "v54_final_5class_coverage_table",
+      "adapter_policy": "format_conversion_only_no_SourceNet_generation_priors"
+    },
+    {
+      "sample_id": "sparse_large_design_0",
+      "source_design_context": "iccad2015_unit09_in1__area1",
+      "skeleton_class": "sparse_large_design",
+      "partition_id": "0",
+      "graph_path": "/path/to/elda_data/CIRCUIT_SOURCE_NET_PARTITION_V4_1_ROLE3FIX/partitions/graphs/iccad2015_unit09_in1__area1__p0.pt",
+      "sequence_path": "",
+      "verilog_path": "",
+      "metadata_path": "",
+      "selection_source": "v54_final_5class_coverage_table",
+      "adapter_policy": "format_conversion_only_no_SourceNet_generation_priors"
+    },
+    {
+      "sample_id": "boundary_heavy_mixed_0",
+      "source_design_context": "iccad2017_unit19_F",
+      "skeleton_class": "boundary_heavy_mixed",
+      "partition_id": "0",
+      "graph_path": "/path/to/elda_data/CIRCUIT_SOURCE_NET_PARTITION_V4_1_ROLE3FIX/partitions/graphs/iccad2017_unit19_F__p0.pt",
+      "sequence_path": "",
+      "verilog_path": "",
+      "metadata_path": "",
+      "selection_source": "v54_final_5class_coverage_table",
+      "adapter_policy": "format_conversion_only_no_SourceNet_generation_priors"
+    },
+    {
+      "sample_id": "medium_density_mixed_0",
+      "source_design_context": "dynamic_node",
+      "skeleton_class": "medium_density_mixed",
+      "partition_id": "0",
+      "graph_path": "/path/to/elda_data/CIRCUIT_SOURCE_NET_PARTITION_V4_1_ROLE3FIX/partitions/graphs/dynamic_node__p0.pt",
+      "sequence_path": "",
+      "verilog_path": "",
+      "metadata_path": "",
+      "selection_source": "v54_final_5class_coverage_table",
+      "adapter_policy": "format_conversion_only_no_SourceNet_generation_priors"
+    },
+    {
+      "sample_id": "low_density_chain_like_0",
+      "source_design_context": "fir",
+      "skeleton_class": "low_density_chain_like",
+      "partition_id": "0",
+      "graph_path": "/path/to/elda_data/CIRCUIT_SOURCE_NET_PARTITION_V4_1_ROLE3FIX/partitions/graphs/fir__p0.pt",
+      "sequence_path": "",
+      "verilog_path": "",
+      "metadata_path": "",
+      "selection_source": "v54_final_5class_coverage_table",
+      "adapter_policy": "format_conversion_only_no_SourceNet_generation_priors"
+    }
+  ]
+}

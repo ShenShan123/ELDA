@@ -1,0 +1,62 @@
+# Proposed feasibility study. Not an executed or frozen result protocol.
+status: proposed_pending_scope_confirmation
+purpose: second learned architecture using the same endpoint representation and CSM
+model:
+  family: autoregressive_gru
+  implementation: torch.nn.GRU
+  embedding_size: 128
+  hidden_size: 128
+  layers: 2
+  dropout: 0.0
+  tied_input_output_embeddings: true
+representation:
+  serializer: elda_source_demand_v1
+  tokenizer: existing_reference_tokenizer
+  vocabulary: unchanged_full_ELDA_vocabulary
+  max_length: 24576
+  truncation_policy: no_silent_truncation
+constraints:
+  manager: existing_ELDAGrammar
+  mask_mode: reference
+  changes: none
+training_proposal:
+  split_lineage: same_pre_audit_train_and_val_lists_as_frozen_ELDA
+  train_subset: label_blind_fixed_20000_objects_from_training_only
+  seed: 20261027
+  optimizer: AdamW
+  learning_rate: 0.001
+  weight_decay: 0.01
+  batch_size: 4
+  tbptt_chunk_length: 256
+  max_updates: 2000
+  sequence_state: carry_detached_recurrent_state_across_chunks_of_same_circuit
+  validation_checkpoint_interval: 250
+  selection: teacher_forced_validation_NLL_only
+  padding: exclude_PAD_from_loss
+  EOS: included_in_training_targets
+generation_proposal:
+  attempts: 128
+  seed: 20260629_plus_attempt_index
+  top_k: 20
+  temperature: 1.0
+  max_length: 24576
+  initialization: SOS_only
+  oracle_tables_or_test_profiles: forbidden
+  retry_replacement_or_repair: forbidden
+evaluation_proposal:
+  archived_controls: first_128_attempts_of_ELDA_and_Frequency
+  audit: same_native_completeness_strict_export_Yosys_checks
+  distribution: same_training_calibrated_native_kernel_and_reference_population
+  report_all_requested_attempts: true
+  denominator_for_conditional_distribution: report_completed_object_count
+  memorization: compare_complete_outputs_against_training_structural_fingerprints
+  diagnostics: validation_learning_curve_tokens_seen_parameter_count_wall_time
+limitations:
+  - Pilot budgets and capacity differ from the frozen ELDA training run.
+  - A weak undertrained GRU is not evidence of architecture superiority.
+  - This is an additional learned baseline, not a reproduction of a published endpoint-complete method.
+  - Shared CSM means successful outputs alone do not establish learned distribution quality.
+  - Further training is justified by validation learning curves, not by desired test rankings.
+feasibility_probe:
+  file: run_20261027_activity_pool39/gru_cpu_feasibility.json
+  scope: synthetic_random_tensor_probe_only_no_circuit_training_or_sampling

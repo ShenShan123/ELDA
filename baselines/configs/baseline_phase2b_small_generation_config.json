@@ -1,0 +1,39 @@
+{
+  "phase": "baseline_phase2b_small_generation_smoke_candidate_level_eval",
+  "created_at": "2026-06-17T20:52:27",
+  "max_input_graphs_per_method": 8,
+  "max_generated_samples_per_method": 32,
+  "preferred_generated_samples_per_method": 8,
+  "subset_source": "/path/to/eda_synthesis_baselines/configs/baseline_phase2a_small_subset.json",
+  "subset_count": 5,
+  "full_training_enabled": false,
+  "tiny_training_smoke_enabled": true,
+  "checkpoint_sampling_enabled_if_available": true,
+  "assembly_level_eval_enabled": false,
+  "controlled_k32_assembly_enabled": false,
+  "candidate_level_eval_enabled": true,
+  "write_outputs_to_results_only": true,
+  "no_main_method_code_modification": true,
+  "no_baseline_log_in_main_logs": true,
+  "methods": {
+    "autograph_native": {
+      "status_from_phase2a": "Needs tiny training config",
+      "action": "tiny_training_smoke_then_sample",
+      "max_epochs": 1,
+      "max_steps": 20,
+      "generated_samples": 8
+    },
+    "g2pt": {
+      "status_from_phase2a": "Needs checkpoint",
+      "action": "checkpoint_sampling_if_available_else_tiny_training_smoke",
+      "use_env": "g2pt_env",
+      "require_cuda_context_probe": true,
+      "generated_samples": 8
+    },
+    "graphgpt": {
+      "status_from_phase2a": "Needs checkpoint",
+      "action": "checkpoint_sampling_if_available_else_tiny_training_smoke",
+      "generated_samples": 8
+    }
+  }
+}
