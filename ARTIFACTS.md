@@ -7,7 +7,7 @@ are distributed via three public Hugging Face repositories:
 
 - **Checkpoints**: [yuey1801/ELDA-Checkpoints](https://huggingface.co/yuey1801/ELDA-Checkpoints)
 - **Evaluation artifacts**: [yuey1801/ELDA-Artifacts](https://huggingface.co/datasets/yuey1801/ELDA-Artifacts)
-- **Public dataset (81.53% license-cleared)**: [yuey1801/ELDA-Dataset](https://huggingface.co/datasets/yuey1801/ELDA-Dataset)
+- **Dataset**: [yuey1801/ELDA-Dataset](https://huggingface.co/datasets/yuey1801/ELDA-Dataset)
 
 ## Lightweight supplement (in-repo)
 
@@ -62,15 +62,12 @@ The `FrequencySampler` control uses no language-model checkpoint.
   IHP SG13G2), downstream physical-design prediction, and ChipDiffusion
   generative placement.
 
-### 3. `yuey1801/ELDA-Dataset` (81.53% License-Cleared Public Subset)
+### 3. `yuey1801/ELDA-Dataset`
 - `shards/graphs_shard_*.tar.zst`: Sharded gate-level `.pt` subcircuit graphs
-  covering **399 base families, 765 design variants, and 156,456 subcircuits**
-  (`CLEAR_PERMISSIVE_WITH_NOTICE`: 154,153; `PUBLIC_REDISTRIBUTION_CONFIRMED_BY_PROVIDER`:
-  2,303). All `CONDITIONAL_COPYLEFT_REVIEW` (20,277) and
-  `HOLD_PROVENANCE_OR_LICENSE` (15,177) objects are excluded.
+  covering **399 base families, 765 design variants, and 156,456 subcircuits**.
 - `metadata.tar.zst` (plus top-level `MANIFEST.json`, `NOTICE.md`, `splits/`,
-  `license_audit/`, `ablations/R1..R4`, `meta.pt`, `mapping.txt`): Filtered
-  split lists (`train`: 136,468; `validation`: 8,771; `test_full`: 11,217;
+  `license_audit/`, `ablations/R1..R4`, `meta.pt`, `mapping.txt`): Split lists
+  (`train`: 136,468; `validation`: 8,771; `test_full`: 11,217;
   `test_reference`: 11,033) and upstream license notices.
 - `SHA256SUMS.txt` and `RESTORE.md`: Integrity checksums and one-command unpack
   instructions.
@@ -113,10 +110,10 @@ and `ELDA-Dataset/NOTICE.md` for upstream source provenance and license terms.
 
 ## Portable dataset transfer
 
-For authorized internal reconstruction or server-to-server handoff of a full
-local corpus, use `scripts/build_portable_dataset.py` and verify with
+For authorized internal reconstruction or server-to-server handoff of a local
+corpus, use `scripts/build_portable_dataset.py` and verify with
 `scripts/verify_portable_dataset.py --check-all-files`. To regenerate the
-public 81.53% cleared subset deterministically from a portable bundle, run:
+public dataset deterministically from a portable bundle, run:
 
 ```bash
 python scripts/build_public_cleared_dataset.py \

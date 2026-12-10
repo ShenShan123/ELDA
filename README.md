@@ -19,9 +19,8 @@ minimal reproduction.
 - **Frozen evaluation outputs & tables**: [yuey1801/ELDA-Artifacts](https://huggingface.co/datasets/yuey1801/ELDA-Artifacts)
   (14 × 1,024 frozen ELDA/control/ablation attempts, baseline 1,024 outputs,
   camera-ready study summaries, and paper tables)
-- **Public license-cleared dataset (81.53%)**: [yuey1801/ELDA-Dataset](https://huggingface.co/datasets/yuey1801/ELDA-Dataset)
-  (399 cleared families, 765 design variants, 156,456 gate-level subcircuits;
-  excludes 10.57% copyleft-review and 7.91% hold families)
+- **Dataset**: [yuey1801/ELDA-Dataset](https://huggingface.co/datasets/yuey1801/ELDA-Dataset)
+  (399 design families, 765 design variants, 156,456 gate-level subcircuits)
 
 Full artifact layout and download/extraction commands are documented in
 [ARTIFACTS.md](ARTIFACTS.md).
@@ -36,7 +35,7 @@ Full artifact layout and download/extraction commands are documented in
 - `scripts/`: guarded reference training (`run_elda_reference_train.sh`),
   portable dataset builder/verifier (`build_portable_dataset.py`,
   `verify_portable_dataset.py`), license auditor (`audit_dataset_licenses.py`),
-  and public 81.53% subset builder (`build_public_cleared_dataset.py`).
+  and public dataset builder (`build_public_cleared_dataset.py`).
 - `baselines/`: pinned upstream commits, exact `git diff` patches, custom
   `gc_full` dataset overlays/tokenizers, evaluation bridges, and scripts for
   `AutoGraph`, `G2PT`, `DiGress`, and `GraphGPT` (see
@@ -124,17 +123,14 @@ export ELDA_DATA_ROOT=/path/to/elda_dataset
 export ELDA_NANGATE45_LIBERTY=/path/to/NangateOpenCellLibrary_typical.lib
 ```
 
-The complete audited paper corpus contains 520 base families (1,003 design
-variants; 170,940 / 9,396 / 11,574 train / validation / test objects; 11,390
-development-deduplicated test reference objects). To ensure strict upstream
-license compliance, `yuey1801/ELDA-Dataset` publicly redistributes the **81.53%
-license-cleared subset** (399 families, 765 design variants, 156,456 objects:
-136,468 train / 8,771 val / 11,217 test / 11,033 test reference — covering
-96.9% of the test reference) together with `NOTICE.md` and `R1`--`R4` views.
-Families classified as `CONDITIONAL_COPYLEFT_REVIEW` (10.57%) or
-`HOLD_PROVENANCE_OR_LICENSE` (7.91%) are excluded from public redistribution;
-exact full-corpus paper numbers are directly reproducible from the frozen
-outputs in `yuey1801/ELDA-Artifacts`.
+The public dataset release [yuey1801/ELDA-Dataset](https://huggingface.co/datasets/yuey1801/ELDA-Dataset)
+provides 399 base families (765 design variants; 156,456 gate-level subcircuits:
+136,468 train / 8,771 validation / 11,217 test / 11,033 deduplicated test
+reference) together with `R1`--`R4` representation views and upstream license
+notices (`NOTICE.md`). Exact paper tables evaluated on the complete 520-family
+benchmark (170,940 / 9,396 / 11,574 splits; 11,390 test reference) are directly
+reproducible from the frozen outputs in
+[yuey1801/ELDA-Artifacts](https://huggingface.co/datasets/yuey1801/ELDA-Artifacts).
 
 The selected main checkpoint predates the final family audit and retains its
 recorded 171,192 / 9,639 / 11,574 split lineage. Exact counts and split hashes
