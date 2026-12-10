@@ -9,7 +9,7 @@ from audit_frozen import HERE, sha, write
 
 def main():
     ledger = HERE.parents[2] / "ELDA_HF/artifacts/attempts/ELDA/attempts.csv"
-    # HERE is ELDA/experiments/rebuttal_20261024; its third parent is the workspace.
+    # HERE is ELDA/experiments/downstream_and_scaling; its third parent is the workspace.
     assert ledger.exists(), ledger
     with ledger.open() as handle:
         rows = list(csv.DictReader(handle))

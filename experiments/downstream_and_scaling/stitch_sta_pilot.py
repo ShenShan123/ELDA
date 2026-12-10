@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Reuse frozen gate-level modules, stitch a forward chain, independently label STA.
 
-This is a new rebuttal data augmentation adapter, not part of ELDA generation.
+This is a new extended_study data augmentation adapter, not part of ELDA generation.
 No synthesis/optimization is performed. Original internal assignments are retained.
 """
 from __future__ import annotations

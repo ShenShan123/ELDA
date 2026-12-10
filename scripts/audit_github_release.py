@@ -56,10 +56,12 @@ def main() -> int:
         r"-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----)"
     )
     legacy_import = re.compile(r"(?:^|\s)(?:from|import)\s+autograph(?:\.|\s|$)", re.M)
-    venue_name = "AA" + "AI"
+    venue_a = "AA" + "AI"
+    venue_b = "D" + "AC"
+    informal = "camera" + "[_-]?" + "ready"
     review_marker = re.compile(
-        rf"\b(?:{venue_name}(?:-\d+)?|submitted\s+to|under\s+review|"
-        r"submission\s+(?:id|number)|paper\s+id)\b",
+        rf"(?:\b(?:{venue_a}(?:-\d+)?|{venue_b}(?:-\d+)?|submitted\s+to|under\s+review|"
+        rf"submission\s+(?:id|number)|paper\s+id)\b|{informal})",
         re.I,
     )
     review_audit_exempt = {

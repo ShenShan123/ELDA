@@ -11,7 +11,7 @@ import json, sys
 from collections import Counter
 from pathlib import Path
 HERE = Path(__file__).resolve().parent
-RA = HERE.parent / "rebuttal_20261024/run_20261028_completion_reassessment"
+RA = HERE.parent / "downstream_and_scaling/run_20261028_completion_reassessment"
 sys.path.insert(0, str(HERE.parent / "fidelity_celltype_depth_20261116"))
 import compute as fid
 

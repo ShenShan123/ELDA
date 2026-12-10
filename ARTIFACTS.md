@@ -1,8 +1,8 @@
 # ELDA Checkpoints, Evaluation Artifacts, and Dataset
 
 The GitHub repository contains the source code, baseline patches/adapters,
-camera-ready experiment scripts, and lightweight smoke supplement. Multi-gigabyte
-checkpoints, frozen evaluation outputs, and the license-cleared graph dataset
+extended experiment scripts, and lightweight smoke supplement. Multi-gigabyte
+checkpoints, frozen evaluation outputs, and the gate-level subcircuit dataset
 are distributed via three public Hugging Face repositories:
 
 - **Checkpoints**: [yuey1801/ELDA-Checkpoints](https://huggingface.co/yuey1801/ELDA-Checkpoints)
@@ -18,16 +18,11 @@ case, compact frozen tables, tests, and content checksums.
 ## Download
 
 ```bash
-hf download yuey1801/ELDA-Checkpoints \
-  --local-dir /path/to/ELDA-Checkpoints
+hf download yuey1801/ELDA-Checkpoints   --local-dir /path/to/ELDA-Checkpoints
 
-hf download yuey1801/ELDA-Artifacts \
-  --repo-type dataset \
-  --local-dir /path/to/ELDA-Artifacts
+hf download yuey1801/ELDA-Artifacts   --repo-type dataset   --local-dir /path/to/ELDA-Artifacts
 
-hf download yuey1801/ELDA-Dataset \
-  --repo-type dataset \
-  --local-dir /path/to/ELDA-Dataset
+hf download yuey1801/ELDA-Dataset   --repo-type dataset   --local-dir /path/to/ELDA-Dataset
 ```
 
 ## Repository Contents
@@ -36,15 +31,15 @@ hf download yuey1801/ELDA-Dataset \
 - `ELDA/model.ckpt`: Selected ELDA inference-only checkpoint (164M params; shared
   by `ELDA`, `ELDA_Unconstrained`, `ELDA_Syntax`, and decoder ablations `D1`--`D6`).
 - `R1/model.ckpt` through `R4/model.ckpt`: Independently trained representation-ablation checkpoints.
-- `camera_ready/`: Capacity and architecture ablation checkpoints:
-  - `gru_sd/seed_{20261027,20261028,20261029}/best.pt` (4.45M GRU-SD × 3 seeds)
-  - `elda_small/best.pt` (13.4M ELDA-small)
-  - `elda_tiny/best.pt` (413K ELDA-tiny)
+- `ablations/`: Architecture and capacity ablation checkpoints:
+  - `ablations/gru_sd/seed_{20261027,20261028,20261029}/best.pt` (4.45M GRU-SD × 3 seeds)
+  - `ablations/elda_small/best.pt` (13.4M ELDA-small)
+  - `ablations/elda_tiny/best.pt` (413K ELDA-tiny)
 - `baselines/`: Final trained checkpoints for generic graph-generation baselines:
-  - `autograph_native/best.pt` (AutoGraph-labeled, 121M)
-  - `g2pt/ckpt_best.pt` (G2PT-labeled, 13.45M)
-  - `digress/epoch=12.ckpt` and `digress/last-v1.ckpt` (DiGress-full, 413K)
-  - `graphgpt/epoch_2_model.pt` (GraphGPT masked-eval baseline)
+  - `baselines/autograph_native/best.pt` (AutoGraph-labeled, 121M, inference-only)
+  - `baselines/g2pt/ckpt_best.pt` (G2PT-labeled, 13.45M, inference-only)
+  - `baselines/digress/epoch=12.ckpt` and `digress/last-v1.ckpt` (DiGress-full, 413K)
+  - `baselines/graphgpt/epoch_2_model.pt` (GraphGPT masked-eval baseline)
 
 The `FrequencySampler` control uses no language-model checkpoint.
 
@@ -53,14 +48,15 @@ The `FrequencySampler` control uses no language-model checkpoint.
   `ELDA_Unconstrained`, `ELDA_Syntax`, `R1`--`R4`, `D1`--`D6`).
 - `results/`: Compact paper tables (`paper_tables/`) and reproduction inputs (`reproduction_inputs/`).
 - `manifests/`: Run, decoder, split, and design manifests.
-- `data/`: Full-corpus source and preprocessing metadata.
+- `data/`: Corpus source and preprocessing metadata.
 - `baselines/`: Frozen 1,024-sample outputs and final comparison tables for
   `AutoGraph`, `G2PT`, `DiGress`, and `GraphGPT` (packed as `.tar.zst` archives
   with SHA-256 checksums).
-- `camera_ready/`: Frozen summary tables and verification artifacts for capacity
-  ablations, 2k--32k scaling, cross-library transfer (Nangate45 / SKY130 HD /
-  IHP SG13G2), downstream physical-design prediction, and ChipDiffusion
-  generative placement.
+- `studies/`: Frozen outputs and summary archives for extended studies:
+  - `studies/capacity_ablation_attempts.tar.zst`: 256-attempt sets for `ELDA-small`, `ELDA-tiny`, and `GRU-SD` (3 seeds).
+  - `studies/extended_study_results.tar.zst`: Frozen summary tables/JSONs/CSVs for capacity ablations, 2k--32k design scaling, cross-library transfer, downstream physical-design prediction, generative placement, and consistency audits.
+  - `studies/downstream_labeled_datasets.tar.zst`: 28 pre-labeled `dataset.jsonl` files for retraining downstream physical-design prediction GNNs without re-running EDA tools.
+  - `studies/generation_cost_profile.tar.zst`: Paired generation-time and GPU-memory replay profiles.
 
 ### 3. `yuey1801/ELDA-Dataset`
 - `shards/graphs_shard_*.tar.zst`: Sharded gate-level `.pt` subcircuit graphs
@@ -72,7 +68,7 @@ The `FrequencySampler` control uses no language-model checkpoint.
 - `SHA256SUMS.txt` and `RESTORE.md`: Integrity checksums and one-command unpack
   instructions.
 
-Unpack the public dataset shards after downloading:
+Unpack the dataset shards after downloading:
 
 ```bash
 cd /path/to/ELDA-Dataset
@@ -88,20 +84,14 @@ done
 
 ```bash
 cd /path/to/ELDA
-cp /path/to/ELDA-Artifacts/results/paper_tables/* \
-  release/ELDA_Code_Data_Supplement/paper_results/
+cp /path/to/ELDA-Artifacts/results/paper_tables/*   release/ELDA_Code_Data_Supplement/paper_results/
 python release/ELDA_Code_Data_Supplement/scripts/recompute_paper_audits.py
 ```
 
 ## Full table drivers
 
 ```bash
-ELDA_DATA_ROOT=/path/to/elda_dataset \
-ELDA_PROJECTION_DATA_ROOT=/path/to/elda_dataset \
-ELDA_COMMON_DATA_ROOT=/path/to/elda_dataset \
-ELDA_ORFS_ROOT=/path/to/OpenROAD-flow-scripts/flow \
-ELDA_PYTHON=/path/to/python \
-paper/reproduce_tables.sh
+ELDA_DATA_ROOT=/path/to/elda_dataset ELDA_PROJECTION_DATA_ROOT=/path/to/elda_dataset ELDA_COMMON_DATA_ROOT=/path/to/elda_dataset ELDA_ORFS_ROOT=/path/to/OpenROAD-flow-scripts/flow ELDA_PYTHON=/path/to/python paper/reproduce_tables.sh
 ```
 
 Third-party RTL sources, Nangate45 Liberty/PDK files, and OpenROAD binaries are
@@ -116,8 +106,5 @@ corpus, use `scripts/build_portable_dataset.py` and verify with
 public dataset deterministically from a portable bundle, run:
 
 ```bash
-python scripts/build_public_cleared_dataset.py \
-  --portable-root /path/to/ELDA_Dataset_Portable \
-  --output-root /path/to/ELDA_Dataset_Public_Cleared \
-  --materialization copy
+python scripts/build_public_cleared_dataset.py   --portable-root /path/to/ELDA_Dataset_Portable   --output-root /path/to/ELDA_Dataset_Public   --materialization copy
 ```

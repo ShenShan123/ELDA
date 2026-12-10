@@ -1,6 +1,6 @@
 """Explicit module-output bindings for already connected structural Verilog.
 
-Rebuttal extension only. The frozen generator did not predict this binding map.
+Extended study extension only. The frozen generator did not predict this binding map.
 No cell, source net, or cell-input assignment is added or inferred here.
 """
 from __future__ import annotations

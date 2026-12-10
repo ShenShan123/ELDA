@@ -142,10 +142,10 @@ def present(items,results):
           f"The largest bin contains {a['partitions_min']}–{a['partitions_max']} partitions and {a['assembled_cells_min']}–{a['assembled_cells_max']} assembled cells; {sum(r['status']=='success' for r in results)}/20 requests passed assembly, export and Yosys. "
           f"Its median retrieval-to-Yosys time was {number(a['pipeline_seconds_median'])}s and median process-tree peak RSS {number(a['process_tree_peak_RSS_GiB_median'])}GiB. "
           "All partition cells come from generated candidates; target statistics guide retrieval, and the real scaffold plus deterministic adapter determines cross-partition connections. Candidate generation is a separate one-time cost. This establishes measured integration scalability while distinguishing it from direct full-design generation.\n")
-    (root/'rebuttal_statement.txt').write_text(text)
+    (root/'summary_statement.txt').write_text(text)
     write(root/'DELIVERY_REVIEW.json',{'passed':True,'created_utc':datetime.datetime.now(datetime.timezone.utc).isoformat(),
         'independent_audit_pass':True,'source_sha256':{str(Path(__file__)):sha(__file__)},
-        'artifact_sha256':{name:sha(root/name) for name in ('rebuttal_summary.csv','summary.csv','per_design.csv','adapter_diagnostics.csv','INDEPENDENT_REVIEW.json','REPORTING_SCOPE.json','assembly_scaling.pdf','assembly_scaling.png','assembly_stage_costs.pdf','rebuttal_statement.txt')}})
+        'artifact_sha256':{name:sha(root/name) for name in ('rebuttal_summary.csv','summary.csv','per_design.csv','adapter_diagnostics.csv','INDEPENDENT_REVIEW.json','REPORTING_SCOPE.json','assembly_scaling.pdf','assembly_scaling.png','assembly_stage_costs.pdf','summary_statement.txt')}})
 
 
 if __name__=='__main__':

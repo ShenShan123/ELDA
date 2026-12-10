@@ -145,12 +145,12 @@ def summarize():
         'original_parser_scope':'Existing Nangate parser does not parse quoted SKY130 cell names; this isolated study uses standard Yosys Liberty import and does not modify frozen training/exporter code.',
         'validation_correction':'Initial graphJSON contains $scopeinfo inert debugmetadata; corrected pin audit reads actual mapped Verilog. No mapped circuit, proof or sample selection changed.'})
     statement=('We added a frozen-sample technology-transfer test on128 ELDA circuits. All128 map successfully to SKY130 HD and IHP SG13G2 under both ABC default and fast recipes, with target-library cell/pin checks passing in every case. All126 cases supported by the fixed equivalence checker are proven equivalent in every condition; the same two asynchronous-FF cases remain inconclusive even in the Nangate45 self-remap control. This establishes multi-library downstream realization portability. The generator remains Nangate-trained, and the two recipes share Yosys/ABC; native cross-library generation and an independent synthesis-tool family are not established.\n')
-    (root/'rebuttal_statement.txt').write_text(statement)
+    (root/'summary_statement.txt').write_text(statement)
     rows=['% Frozen Nangate samples; two recipes share Yosys/ABC. All formal gaps retained.','\\begin{tabular}{llrrr}','\\toprule','Target & Recipe & $n$ & Map/pins & Equiv. proven \\\\','\\midrule']
     for r in summary:rows.append(f"{r['target']} & {r['recipe']} & 128 & {r['materialized_pin_pass']} & {r['equivalence_proven']} "+'\\\\')
     rows.extend(['\\bottomrule','\\end{tabular}']);(root/'multilib_transfer.tex').write_text('\n'.join(rows)+'\n')
     write(root/'DELIVERY_REVIEW.json',{'passed':True,'scope':'Mapping and proof portability; original inconclusive cases and invalid initial metadata audit preserved',
-        'artifact_sha256':{name:sha(root/name) for name in ('validated_summary.csv','validated_per_case.csv','proof_coverage.json','INDEPENDENT_REVIEW.json','REPORTING_SCOPE.json','VALIDATED_STATUS.json','rebuttal_statement.txt','multilib_transfer.tex')}})
+        'artifact_sha256':{name:sha(root/name) for name in ('validated_summary.csv','validated_per_case.csv','proof_coverage.json','INDEPENDENT_REVIEW.json','REPORTING_SCOPE.json','VALIDATED_STATUS.json','summary_statement.txt','multilib_transfer.tex')}})
 
 
 if __name__=='__main__':
